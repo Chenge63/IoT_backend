@@ -1,0 +1,2673 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#f5f6f7" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)">
+    <title>IoT backend - 系统设置</title>
+    <link rel="stylesheet" href="css/common.css">
+    <link rel="stylesheet" href="css/font-awesome.min.css">
+    <script src="js/config.js"></script>
+    <script src="js/onenet.js"></script>
+    <script src="js/alarm-bridge.js"></script>
+    <script src="js/fa-icons.js"></script>
+    <style>
+        .avatar {
+            width: 60px; height: 60px; border-radius: 14px; overflow: hidden;
+            background: var(--card-2); flex-shrink: 0;
+        }
+        .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .input-sm { padding: 9px 12px; font-size: 13px; border-radius: 10px; }
+        .input-readonly { background: var(--card-2); color: var(--text-3); cursor: default; opacity: .8; }
+        .icon-option {
+            display: flex; align-items: center; justify-content: center;
+            width: 38px; height: 38px; border-radius: 9px; cursor: pointer;
+            color: var(--text-2); font-size: 17px;
+        }
+        .icon-option.selected {
+            background: var(--accent-weak); color: var(--accent);
+        }
+        .type-badge {
+            display: inline-flex; align-items: center; gap: 4px;
+            font-size: 10px; padding: 1px 6px; border-radius: 5px; line-height: 16px;
+        }
+        .device-group-title {
+            display: flex; align-items: center; gap: 6px;
+            padding: 14px 4px 8px; font-size: 13px; font-weight: 600; color: var(--text-2);
+        }
+        .device-group-title:first-child { padding-top: 4px; }
+        .device-group-title .group-count {
+            font-size: 10px; font-weight: 400; color: var(--text-3);
+            background: var(--card-2); padding: 1px 7px; border-radius: 9px;
+        }
+        .enum-row { display: flex; align-items: center; gap: 8px; }
+        .enum-row .input { min-width: 0; }
+        .enum-row .enum-value-input { width: 64px; flex: 0 0 64px; text-align: center; }
+        .enum-row .enum-label-input { flex: 1; }
+        .enum-alarm-toggle {
+            display: inline-flex; align-items: center; gap: 3px; flex: 0 0 auto;
+            font-size: 10px; color: var(--text-3); cursor: pointer; user-select: none;
+            padding: 0 2px;
+        }
+        .enum-alarm-toggle input { width: 14px; height: 14px; margin: 0; accent-color: var(--danger); }
+        .enum-alarm-toggle.on { color: var(--danger); }
+        .enum-del-btn {
+            width: 30px; height: 34px; flex: 0 0 30px; border-radius: 9px;
+            background: var(--card-2); color: var(--text-2);
+        }
+        .enum-hint { font-size: 11px; color: var(--text-3); line-height: 1.5; }
+        .color-swatch {
+            width: 24px; height: 24px; border-radius: 50%; cursor: pointer; flex: 0 0 24px;
+            background: var(--swatch); box-shadow: inset 0 0 0 1px rgba(0,0,0,.12);
+            transition: box-shadow .15s ease, transform .15s ease;
+        }
+        .color-swatch.selected {
+            box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent), inset 0 0 0 1px rgba(0,0,0,.12);
+            transform: scale(1.06);
+        }
+        .range-warn { color: var(--danger); }
+        .avatar-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+        .avatar-tab {
+            padding: 7px 0; text-align: center; font-size: 12px; cursor: pointer;
+            border-radius: 8px; background: var(--card-2); color: var(--text-2);
+        }
+        .avatar-tab.active { background: var(--accent-weak); color: var(--accent); font-weight: 600; }
+        .profile-swatch { width: 26px; height: 26px; border-radius: 8px; cursor: pointer; border: 2px solid transparent; }
+        .profile-swatch.selected { border-color: var(--text); }
+        .card-size-option {
+            display: flex; align-items: center; gap: 10px; padding: 12px;
+            border: 1px solid var(--border); border-radius: 12px; background: var(--card-2);
+        }
+        .card-size-option.active { border-color: var(--accent); background: var(--accent-weak); }
+        .card-size-option .size-check { display: none; color: var(--accent); margin-left: auto; }
+        .card-size-option.active .size-check { display: inline-block; }
+        .panel-size-option.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+    </style>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="IoT 监控">
+</head>
+<body class="pb-nav">
+    <!-- Header/Profile -->
+    <header class="page-header">
+        <div class="flex items-center gap-4">
+            <div class="avatar cursor-pointer" id="profileAvatarWrap" onclick="openProfileModal()" title="点击修改个人资料">
+                <img id="profileAvatarImg" src="" alt="头像">
+            </div>
+            <div class="flex-1">
+                <div class="flex justify-between items-start">
+                    <div class="cursor-pointer" onclick="openProfileModal()">
+                        <h1 id="profileName" class="text-xl font-semibold">管理员</h1>
+                        <p id="profileId" class="text-tip text-xs mt-0.5"></p>
+                    </div>
+                    <span class="tag chip-blue">超级权限</span>
+                </div>
+                <p class="text-tip text-xs mt-2 flex items-center gap-1.5">
+                    <i class="fas fa-clock" style="font-size: 11px;"></i> 上次登录: 今天 <span id="loginTime">08:50</span>
+                </p>
+            </div>
+        </div>
+    </header>
+
+    <main class="px-5 mt-5 flex flex-col gap-6">
+
+        <!-- User Param Management -->
+        <section>
+            <h3 class="list-title flex items-center gap-1.5" style="padding: 0;">
+                <i class="fas fa-user-cog" style="font-size: 11px;"></i> 用户参数管理
+            </h3>
+            <div class="flex gap-2 mt-2">
+                <button onclick="openConfigTransfer('export')" class="btn btn-ghost btn-sm flex-1"><i class="fas fa-file-export"></i> 导出配置</button>
+                <button onclick="openConfigTransfer('import')" class="btn btn-ghost btn-sm flex-1"><i class="fas fa-file-import"></i> 导入配置</button>
+            </div>
+        </section>
+
+        <!-- Dynamic Sensor & Device Management -->
+        <section>
+            <div class="mb-2.5 px-1">
+                <!-- <div class="flex gap-2 mt-2">
+                    <button onclick="openConfigTransfer('export')" class="btn btn-ghost btn-sm flex-1"><i class="fas fa-file-export"></i> 导出配置</button>
+                    <button onclick="openConfigTransfer('import')" class="btn btn-ghost btn-sm flex-1"><i class="fas fa-file-import"></i> 导入配置</button>
+                </div> -->
+                <h3 class="list-title flex items-center gap-1.5" style="padding: 0;">
+                    <i class="fas fa-microchip" style="font-size: 11px;"></i> 数据模型与参数管理
+                </h3>
+                <div class="flex gap-2 mt-2">
+                    <button onclick="openDeviceModal('sensor')" class="btn btn-ghost btn-sm text-accent"><i class="fas fa-plus"></i> 传感器[只读]</button>
+                    <button onclick="openDeviceModal('control')" class="btn btn-ghost btn-sm text-accent"><i class="fas fa-plus"></i> 控制器[读写]</button>
+                    <button onclick="openDeviceModal('videoData')" class="btn btn-ghost btn-sm text-accent"><i class="fas fa-video"></i> 视频数据</button>
+                </div>
+                <button id="syncOnenetBtn" onclick="syncOneNetThingModel()" class="btn btn-ghost btn-sm btn-block mt-2"><i class="fas fa-cloud-arrow-down"></i> 同步OneNet物理模型</button>
+            </div>
+            <div id="deviceListContainer">
+                <div id="deviceList">
+                    <!-- JS Dynamically injected -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Notification Settings -->
+        <section>
+            <h3 class="list-title flex items-center gap-1.5"><i class="fas fa-bell" style="font-size: 11px;"></i> 警报与通知</h3>
+            <div class="list">
+                <div class="cell">
+                    <div class="flex items-center gap-3 flex-1">
+                        <div class="tile tile-sm" style="background: var(--warn-bg); color: var(--warn);">
+                            <i class="fas fa-volume-up text-xs"></i>
+                        </div>
+                        <div>
+                            <div class="text-sm">异常声音警报</div>
+                            <div class="text-tip" style="font-size: 10px;">报警时播放提示音</div>
+                        </div>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" name="toggle-sound" id="toggle-sound" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <div class="cell">
+                    <div class="flex items-center gap-3 flex-1">
+                        <div class="tile tile-sm" style="background: var(--accent-weak); color: var(--accent);">
+                            <i class="fas fa-bell text-xs"></i>
+                        </div>
+                        <div>
+                            <div class="text-sm">后台异常推送</div>
+                            <div class="text-tip" style="font-size: 10px;">锁屏或关闭页面后仍推送报警通知（仅APP）</div>
+                        </div>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" name="toggle-push" id="toggle-push">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <div class="cell-form">
+                    <label class="form-label" style="margin: 0;">异常重复提醒间隔</label>
+                    <p class="text-xs text-tip">状态由正常变异常时立即提醒；若一直异常，则每隔此时间重复提醒一次。范围 1~1440 分钟，默认 10 分钟（仅APP）。</p>
+                    <div class="flex items-center gap-2">
+                        <input type="number" id="alertRepeatInput" min="1" max="1440" step="1" class="input input-sm flex-1">
+                        <span class="text-xs text-tip">分钟</span>
+                        <button onclick="saveAlertRepeatSetting()" class="btn btn-primary btn-sm">保存</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- System & Cloud Platform -->
+        <section>
+            <h3 class="list-title flex items-center gap-1.5"><i class="fas fa-cog" style="font-size: 11px;"></i> 系统与云平台</h3>
+            <div class="list">
+                <div class="cell cursor-pointer" onclick="openProfileModal()">
+                    <div class="tile tile-sm" style="background: var(--accent-weak); color: var(--accent);">
+                        <i class="fas fa-user-edit text-xs"></i>
+                    </div>
+                    <div class="cell-label">
+                        <span class="block text-sm">个人资料</span>
+                        <span id="profileSummary" class="block text-xs text-tip mt-0.5">点击修改昵称、ID 与头像</span>
+                    </div>
+                    <i class="fas fa-chevron-right chevron"></i>
+                </div>
+                <div class="cell cursor-pointer" onclick="openRefreshSettings()">
+                    <div class="tile tile-sm" style="background: var(--accent-weak); color: var(--accent);">
+                        <i class="fas fa-clock-rotate-left text-xs"></i>
+                    </div>
+                    <div class="cell-label">
+                        <span class="block text-sm">刷新时间设置</span>
+                        <span id="refreshSettingsSummary" class="block text-xs text-tip mt-0.5">调整首页、监测、历史、控制页的自动刷新间隔</span>
+                    </div>
+                    <i class="fas fa-chevron-right chevron"></i>
+                </div>
+                <div class="cell cursor-pointer" onclick="openCardSizeSettings()">
+                    <div class="tile tile-sm" style="background: var(--accent-weak); color: var(--accent);">
+                        <i class="fas fa-th-large text-xs"></i>
+                    </div>
+                    <div class="cell-label">
+                        <span class="block text-sm">卡片大小</span>
+                        <span id="cardSizeSummary" class="block text-xs text-tip mt-0.5">大卡片 · 传感器两列 / 控制器整行</span>
+                    </div>
+                    <i class="fas fa-chevron-right chevron"></i>
+                </div>
+                <div class="cell-form">
+                    <label class="form-label" style="margin: 0;">数据采集间隔</label>
+                    <p class="text-xs text-tip">设备在线时按此间隔记录一次历史数据；设备离线自动停止采集，恢复在线后继续。范围 1~3600 秒。</p>
+                    <div class="flex items-center gap-2">
+                        <input type="number" id="collectIntervalInput" min="1" max="3600" step="1" class="input input-sm flex-1">
+                        <span class="text-xs text-tip">秒</span>
+                        <button onclick="saveCollectIntervalSetting()" class="btn btn-primary btn-sm">保存</button>
+                    </div>
+                </div>
+                <div class="cell-form">
+                    <label class="form-label" style="margin: 0;">离线判定时间</label>
+                    <p class="text-xs text-tip">云端状态卡在“在线”时，超过此时间没有新的属性上报就判定离线。范围 30~86400 秒，默认 120 秒。</p>
+                    <div class="flex items-center gap-2">
+                        <input type="number" id="offlineTimeoutInput" min="30" max="86400" step="1" class="input input-sm flex-1">
+                        <span class="text-xs text-tip">秒</span>
+                        <button onclick="saveOfflineTimeoutSetting()" class="btn btn-primary btn-sm">保存</button>
+                    </div>
+                </div>
+                <div class="cell-form">
+                    <label class="form-label" style="margin: 0;">系统名称</label>
+                    <p class="text-xs text-tip">用于首页顶部展示，建议填写项目或机房名称，方便区分多套系统。</p>
+                    <div class="flex items-center gap-2">
+                        <input type="text" id="dashboardTitleInput" placeholder="OneNet物联网后台" class="input input-sm flex-1">
+                        <button onclick="saveDashboardTitle()" class="btn btn-primary btn-sm">保存</button>
+                    </div>
+                </div>
+
+                <div class="cell-form">
+                    <label class="form-label" style="margin: 0;">视频流监控地址</label>
+                    <p class="text-xs text-tip">App 内可用 http 局域网地址；若发布为 HTTPS 网页，浏览器只允许 https:// 视频流，否则会被拦截。</p>
+                    <div class="flex items-center gap-2">
+                        <input type="url" id="videoUrlInput" placeholder="https://your-domain.com/video" class="input input-sm flex-1 mono">
+                        <button onclick="saveVideoUrl()" class="btn btn-primary btn-sm">保存</button>
+                    </div>
+                </div>
+                <div class="cell-form">
+                    <label class="form-label" style="margin: 0;">视频页面标题</label>
+                    <p class="text-xs text-tip">自定义视频监控页面的顶部标题展示内容。</p>
+                    <div class="flex items-center gap-2">
+                        <input type="text" id="videoTitleInput" placeholder="实时监控" class="input input-sm flex-1">
+                        <button onclick="saveVideoTitle()" class="btn btn-primary btn-sm">保存</button>
+                    </div>
+                </div>
+                <div class="cell cursor-pointer" onclick="openOneNetConfigModal()">
+                    <div class="tile tile-sm" style="background: var(--accent-weak); color: var(--accent);">
+                        <i class="fas fa-cloud text-xs"></i>
+                    </div>
+                    <div class="cell-label">
+                        <span class="block text-sm">OneNet 平台配置</span>
+                        <span id="onenetStatusText" class="block text-xs text-tip mt-0.5">未配置，点击后按提示填写即可连接云平台</span>
+                    </div>
+                    <i class="fas fa-chevron-right chevron"></i>
+                </div>
+                <div class="cell cursor-pointer" onclick="clearDataModel()">
+                    <div class="tile tile-sm bg-muted text-tip">
+                        <i class="fas fa-broom text-xs"></i>
+                    </div>
+                    <div class="cell-label">
+                        <span class="block text-sm">清除设备数据模型</span>
+                        <span class="block text-xs text-tip mt-0.5">一键清空全部传感器与控制器配置，保留云平台设置和个人资料。</span>
+                    </div>
+                    <i class="fas fa-chevron-right chevron"></i>
+                </div>
+                <div class="cell cursor-pointer" onclick="clearCache()">
+                    <div class="tile tile-sm bg-muted text-tip">
+                        <i class="fas fa-trash-alt text-xs"></i>
+                    </div>
+                    <div class="cell-label">
+                        <span class="block text-sm">恢复默认/清除缓存</span>
+                        <span class="block text-xs text-tip mt-0.5">清除本机数据模型、历史记录等缓存，用于更换设备或排查问题。</span>
+                    </div>
+                    <i class="fas fa-chevron-right chevron"></i>
+                </div>
+            </div>
+        </section>
+
+        <!-- Author Info -->
+        <section>
+            <h3 class="list-title flex items-center gap-1.5"><i class="fas fa-info-circle" style="font-size: 11px;"></i> 关于</h3>
+            <div class="list">
+                <div class="cell">
+                    <div class="cell-label text-sm font-medium text-center">硫氢化钠开源物联网工具</div>
+                </div>
+                <div class="cell">
+                    <i class="fas fa-user-edit text-tip w-4 text-center text-sm"></i>
+                    <div class="cell-label text-sm text-sub">作者</div>
+                    <span class="cell-value">硫氢化钠</span>
+                </div>
+                <a href="mailto:nahs.lql@outlook.com" class="cell">
+                    <i class="fas fa-envelope text-tip w-4 text-center text-sm"></i>
+                    <div class="cell-label text-sm text-sub">邮箱</div>
+                    <span class="cell-value text-accent">nahs.lql@outlook.com</span>
+                </a>
+                <a href="https://space.bilibili.com/549713964?spm_id_from=333.1007.0.0" target="_blank" class="cell">
+                    <i class="fab fa-bilibili text-tip w-4 text-center text-sm"></i>
+                    <div class="cell-label text-sm text-sub">B站主页</div>
+                    <div class="cell-value text-accent flex items-center gap-1">
+                        点击访问 <i class="fas fa-external-link-alt" style="font-size: 10px;"></i>
+                    </div>
+                </a>
+                <div class="cell">
+                    <i class="fas fa-laptop-code text-tip w-4 text-center text-sm"></i>
+                    <div class="cell-label text-sm text-sub">贡献者</div>
+                    <span class="cell-value">是橙栀呀</span>
+                </div>
+                <a href="mailto:nahs.lql@outlook.com" class="cell">
+                    <i class="fas fa-envelope text-tip w-4 text-center text-sm"></i>
+                    <div class="cell-label text-sm text-sub">贡献者邮箱</div>
+                    <span class="cell-value text-accent">1851934098@qq.com</span>
+                </a>
+                <div class="cell" style="background: var(--warn-bg);">
+                    <p class="text-xs" style="color: var(--warn); line-height: 1.7;">
+                        <i class="fas fa-shield-alt mr-1"></i>
+                        免责声明：本软件为开源工具，仅供学习参考使用，不承担任何因使用引起的直接或间接责任。
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <button onclick="logout()" class="btn btn-danger btn-block mb-8">
+            <i class="fas fa-sign-out-alt mr-2"></i> 退出登录
+        </button>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav">
+        <a href="index.html" class="nav-item">
+            <i class="fas fa-home"></i>
+            <span>首页</span>
+        </a>
+        <a href="monitoring.html" class="nav-item">
+            <i class="fas fa-chart-bar"></i>
+            <span>监测</span>
+        </a>
+        <a href="video.html" class="nav-item">
+            <i class="fas fa-video"></i>
+            <span>视频</span>
+        </a>
+        <a href="control.html" class="nav-item">
+            <i class="fas fa-sliders-h"></i>
+            <span>控制</span>
+        </a>
+        <a href="settings.html" class="nav-item active">
+            <i class="fas fa-user"></i>
+            <span>我的</span>
+        </a>
+    </nav>
+
+    <!-- Profile Modal -->
+    <div id="profileModal" class="modal-mask hidden">
+        <div class="modal-card relative z-10" style="width: 90%; max-width: 360px; max-height: 88vh;" onclick="event.stopPropagation()">
+            <div class="modal-header" style="justify-content: space-between;">
+                <div>
+                    <h3 class="modal-title">个人资料</h3>
+                    <p class="modal-sub">昵称和头像仅用于本机界面展示</p>
+                </div>
+                <button class="tile tile-sm" style="background: var(--card-2); color: var(--text-2);" onclick="closeProfileModal()">
+                    <i class="fas fa-times text-xs"></i>
+                </button>
+            </div>
+
+            <div class="modal-scroll p-5 flex flex-col gap-4">
+                <div class="flex items-center gap-4">
+                    <div class="avatar" style="width: 72px; height: 72px;">
+                        <img id="profilePreviewImg" src="img/avatar.jpg" alt="头像预览">
+                    </div>
+                    <p class="text-xs text-tip" style="line-height: 1.6; flex: 1;">选择头像方式后可在左侧预览，保存后立即更新顶部显示。</p>
+                </div>
+
+                <div class="avatar-tabs">
+                    <div class="avatar-tab" data-mode="default" onclick="selectAvatarMode('default')">默认</div>
+                    <div class="avatar-tab" data-mode="upload" onclick="selectAvatarMode('upload')">上传</div>
+                    <div class="avatar-tab" data-mode="url" onclick="selectAvatarMode('url')">链接</div>
+                    <div class="avatar-tab" data-mode="text" onclick="selectAvatarMode('text')">文字</div>
+                </div>
+
+                <div id="profileModeUpload" class="hidden flex flex-col gap-1.5">
+                    <input type="file" id="profileAvatarFile" accept="image/*" class="hidden">
+                    <button type="button" onclick="pickAvatarImage()" class="btn btn-ghost btn-sm btn-block text-accent">
+                        <i class="fas fa-image mr-1"></i> 从本机选择图片
+                    </button>
+                    <span class="enum-hint">App 内将打开系统相册；图片自动压缩后保存在本机，不会上传。</span>
+                </div>
+
+                <div id="profileModeUrl" class="hidden">
+                    <label class="form-label">图片链接</label>
+                    <input type="url" id="profileAvatarUrl" class="input input-sm" placeholder="https://example.com/avatar.png">
+                </div>
+
+                <div id="profileModeText" class="hidden flex flex-col gap-2">
+                    <label class="form-label">头像文字（1-2 个字）</label>
+                    <input type="text" id="profileAvatarText" maxlength="2" class="input input-sm" placeholder="例如：钠">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs text-tip">底色</span>
+                        <div id="profileColorSwatches" class="flex gap-2"></div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="form-label">昵称</label>
+                    <input type="text" id="profileNameInput" maxlength="20" class="input input-sm" placeholder="例如：机房管理员">
+                </div>
+                <div>
+                    <label class="form-label">ID / 账号</label>
+                    <input type="text" id="profileIdInput" maxlength="30" class="input input-sm" placeholder="例如：admin">
+                    <span class="enum-hint">仅用于界面展示，登录账号仍为 NaHS / 12345678。</span>
+                </div>
+            </div>
+
+            <div class="modal-footer" style="border-top: 1px solid var(--border);">
+                <button onclick="closeProfileModal()" class="btn btn-ghost">取消</button>
+                <button onclick="saveProfileModal()" class="btn btn-primary">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Refresh Interval Modal -->
+    <div id="refreshSettingsModal" class="modal-mask hidden">
+        <div class="modal-card relative z-10" style="width: 90%; max-width: 400px; max-height: 85vh;" onclick="event.stopPropagation()">
+            <div class="modal-header" style="justify-content: space-between;">
+                <div>
+                    <h3 class="modal-title">刷新时间设置</h3>
+                    <p class="modal-sub">各页面自动读取云端数据的间隔，单位：秒</p>
+                </div>
+                <button class="tile tile-sm" onclick="hideModal('refreshSettingsModal')">
+                    <i class="fas fa-xmark text-xs"></i>
+                </button>
+            </div>
+
+            <div class="modal-scroll p-5 flex flex-col gap-4">
+                <div>
+                    <label class="form-label">首页（数据总览）</label>
+                    <div class="flex items-center gap-2">
+                        <input type="number" id="refreshInputIndex" min="1" max="3600" step="1" class="input input-sm flex-1">
+                        <span class="text-xs text-tip">秒</span>
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label">实时监测</label>
+                    <div class="flex items-center gap-2">
+                        <input type="number" id="refreshInputMonitoring" min="1" max="3600" step="1" class="input input-sm flex-1">
+                        <span class="text-xs text-tip">秒</span>
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label">历史数据</label>
+                    <div class="flex items-center gap-2">
+                        <input type="number" id="refreshInputHistory" min="1" max="3600" step="1" class="input input-sm flex-1">
+                        <span class="text-xs text-tip">秒</span>
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label">控制页</label>
+                    <div class="flex items-center gap-2">
+                        <input type="number" id="refreshInputControl" min="1" max="3600" step="1" class="input input-sm flex-1">
+                        <span class="text-xs text-tip">秒</span>
+                    </div>
+                </div>
+                <p class="enum-hint">可填 1~3600 秒。控制页默认 3 秒以保证实时性；保存后切换到对应页面生效，也可点页面上的刷新按钮立即读取。</p>
+                <button class="btn btn-ghost btn-sm btn-block" onclick="resetRefreshInputs()"><i class="fas fa-rotate-left mr-1"></i>恢复默认值</button>
+            </div>
+
+            <div class="modal-footer" style="border-top: 1px solid var(--border);">
+                <button onclick="hideModal('refreshSettingsModal')" class="btn btn-ghost">取消</button>
+                <button onclick="saveRefreshSettings()" class="btn btn-primary">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Card Size Modal -->
+    <div id="cardSizeModal" class="modal-mask hidden">
+        <div class="modal-card relative z-10" style="width: 90%; max-width: 360px; max-height: 85vh;" onclick="event.stopPropagation()">
+            <div class="modal-header" style="justify-content: space-between;">
+                <div>
+                    <h3 class="modal-title">卡片大小</h3>
+                    <p class="modal-sub">设置首页设备卡片的显示密度</p>
+                </div>
+                <button class="tile tile-sm" onclick="hideModal('cardSizeModal')">
+                    <i class="fas fa-xmark text-xs"></i>
+                </button>
+            </div>
+
+            <div class="modal-scroll p-5 flex flex-col gap-3">
+                <div id="cardSizeOptionLarge" class="card-size-option cursor-pointer" onclick="selectCardSizeOption('large')">
+                    <i class="fas fa-th text-accent"></i>
+                    <div>
+                        <div class="text-sm font-medium">中（默认）</div>
+                        <div class="text-xs text-tip mt-0.5">传感器两列、控制器整行，默认尺寸</div>
+                    </div>
+                    <i class="fas fa-check size-check"></i>
+                </div>
+                <div id="cardSizeOptionSmall" class="card-size-option cursor-pointer" onclick="selectCardSizeOption('small')">
+                    <i class="fas fa-grip text-accent"></i>
+                    <div>
+                        <div class="text-sm font-medium">小</div>
+                        <div class="text-xs text-tip mt-0.5">传感器三列、控制器整行，适合宽屏</div>
+                    </div>
+                    <i class="fas fa-check size-check"></i>
+                </div>
+                <p class="enum-hint">保存后返回首页生效；不影响监测、历史、控制页的布局。</p>
+            </div>
+
+            <div class="modal-footer" style="border-top: 1px solid var(--border);">
+                <button onclick="hideModal('cardSizeModal')" class="btn btn-ghost">取消</button>
+                <button onclick="saveCardSizeSettings()" class="btn btn-primary">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Data Model Backup / Restore Modal -->
+    <div id="configTransferModal" class="modal-mask hidden">
+        <div class="modal-card relative z-10" style="width: 90%; max-width: 420px; max-height: 85vh;" onclick="event.stopPropagation()">
+            <div class="modal-header" style="justify-content: space-between;">
+                <div>
+                    <h3 class="modal-title">数据模型配置</h3>
+                    <p class="modal-sub">备份或迁移传感器、控制器及枚举设置</p>
+                </div>
+                <button class="tile tile-sm" onclick="hideModal('configTransferModal')">
+                    <i class="fas fa-xmark text-xs"></i>
+                </button>
+            </div>
+
+            <div class="modal-scroll p-5 flex flex-col gap-4">
+                <div class="tabs">
+                    <button type="button" id="configTabExport" class="tab active" onclick="switchConfigTab('export')"><i class="fas fa-file-export mr-1"></i> 导出</button>
+                    <button type="button" id="configTabImport" class="tab" onclick="switchConfigTab('import')"><i class="fas fa-file-import mr-1"></i> 导入</button>
+                    <button type="button" id="configTabOnenet" class="tab" onclick="switchConfigTab('onenet')" title="OneNet 物模型 JSON"><i class="fas fa-cloud-arrow-down mr-1"></i> 物模型</button>
+                </div>
+
+                <!-- Export Pane -->
+                <div id="configExportPane" class="flex flex-col gap-3">
+                    <p class="text-xs text-tip" style="line-height: 1.6;">包含全部数据模型与全部用户自定义参数，支持导出文件或复制JSON文本。</p>
+                    <p id="configSummary" class="text-xs text-accent"></p>
+                    <textarea id="configExportText" class="input mono text-xs" readonly style="width: 100%; min-height: 150px; line-height: 1.5;"></textarea>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button class="btn btn-primary btn-sm" onclick="exportConfigFile()"><i class="fas fa-file-export"></i> 保存文件</button>
+                        <button class="btn btn-ghost btn-sm" onclick="copyConfigText()"><i class="fas fa-copy"></i> 复制 JSON</button>
+                    </div>
+                    <button class="btn btn-ghost btn-sm btn-block" onclick="downloadConfigText()"><i class="fas fa-download"></i> 浏览器下载</button>
+                    <p id="configExportHint" class="text-xs text-tip" style="line-height: 1.6;">手机上点“保存文件”后会弹出分享面板，选择保存到网盘或文件即可；普通浏览器可直接下载。</p>
+                </div>
+
+                <!-- Import Pane -->
+                <div id="configImportPane" class="hidden flex flex-col gap-3">
+                    <p class="text-xs text-tip" style="line-height: 1.6;">选择之前导出的全量配置 .json 文件，或直接粘贴 JSON 内容。会同时恢复数据模型与全部自定义参数，导入后页面自动刷新。仅含数据模型的旧文件也兼容。</p>
+                    <input type="file" id="configImportFile" accept=".json,application/json,text/plain" class="hidden" onchange="handleConfigFile(event)">
+                    <button class="btn btn-ghost btn-sm btn-block" onclick="document.getElementById('configImportFile').click()">
+                        <i class="fas fa-folder-open"></i> 选择 JSON 文件
+                    </button>
+                    <p id="configFileName" class="text-xs text-tip">未选择文件</p>
+                    <textarea id="configImportText" class="input mono text-xs" placeholder="在此粘贴导出的 JSON 内容…" style="width: 100%; min-height: 150px; line-height: 1.5;"></textarea>
+                    <label class="flex items-center gap-2 text-xs" style="color: var(--text-2);">
+                        <input type="checkbox" id="configImportMerge"> 合并模式（保留现有设备，同名 ID 以导入内容为准）
+                    </label>
+                    <button class="btn btn-primary btn-sm btn-block" onclick="applyConfigImport()"><i class="fas fa-file-import"></i> 导入并应用</button>
+                </div>
+
+                <!-- OneNet Physical Model Pane -->
+                <div id="configOnenetPane" class="hidden flex flex-col gap-3">
+                    <p class="text-xs text-tip" style="line-height: 1.6;">识别 OneNet 后台导出的物模型 JSON：读写(rw)属性转为控制器，只读(r)属性转为传感器，枚举自动映射为状态文本并标记“过高/过低/异常”等报警状态。</p>
+                    <input type="file" id="onenetImportFile" accept=".json,application/json,text/plain" class="hidden" onchange="handleOnenetFile(event)">
+                    <button class="btn btn-ghost btn-sm btn-block" onclick="document.getElementById('onenetImportFile').click()">
+                        <i class="fas fa-folder-open"></i> 选择 OneNet 物模型 JSON 文件
+                    </button>
+                    <p id="onenetFileName" class="text-xs text-tip">未选择文件</p>
+                    <textarea id="onenetImportText" class="input mono text-xs" placeholder="在此粘贴 OneNet 后台导出的物模型 JSON…" style="width: 100%; min-height: 150px; line-height: 1.5;"></textarea>
+                    <button class="btn btn-ghost btn-sm btn-block" onclick="previewOnenetImport()"><i class="fas fa-magnifying-glass"></i> 解析预览</button>
+                    <p id="onenetPreview" class="text-xs text-tip" style="line-height: 1.6;"></p>
+                    <label class="flex items-center gap-2 text-xs" style="color: var(--text-2);">
+                        <input type="checkbox" id="onenetImportMerge"> 合并模式（保留现有设备，同名 ID 以物模型为准）
+                    </label>
+                    <button class="btn btn-primary btn-sm btn-block" onclick="applyOnenetImport()"><i class="fas fa-file-import"></i> 导入并应用</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Device Modal -->
+    <div id="deviceModal" class="modal-mask hidden">
+        <div class="modal-card relative z-10" style="width: 90%; max-width: 340px; max-height: 85vh;" onclick="event.stopPropagation()">
+            <div class="modal-header" style="justify-content: space-between;">
+                <div>
+                    <h3 id="dmTitle" class="modal-title">添加设备</h3>
+                    <p id="dmSubtitle" class="modal-sub">自定义数据模型与标识符</p>
+                </div>
+                <button id="dmDeleteBtn" class="hidden tile tile-sm" style="background: var(--danger-bg); color: var(--danger);" onclick="deleteCurrentDevice()">
+                    <i class="fas fa-trash-alt text-xs"></i>
+                </button>
+            </div>
+
+            <div class="modal-scroll p-5 flex flex-col gap-4">
+                <input type="hidden" id="dmType">
+                <input type="hidden" id="dmOriginalId">
+
+                <div>
+                    <label class="form-label">内部ID (唯一英文字母，如 co2)</label>
+                    <input type="text" id="dmId" class="input input-sm mono">
+                </div>
+                <div>
+                    <label class="form-label">显示名称 (如 二氧化碳)</label>
+                    <input type="text" id="dmName" class="input input-sm">
+                </div>
+                <div>
+                    <label class="form-label">OneNet 云端标识符 (如 co2_value)</label>
+                    <input type="text" id="dmCloudKey" class="input input-sm mono">
+                </div>
+
+                <div>
+                    <label class="form-label flex justify-between items-center">
+                        <span>选择图标</span>
+                        <span id="dmSelectedIconPreview" class="text-accent"><i class="fas fa-microchip"></i></span>
+                    </label>
+                    <div class="flex items-center gap-2 mb-2">
+                        <input type="search" id="dmIconSearch" class="input input-sm flex-1" placeholder="搜索：温度 / light / wifi" oninput="renderIconPicker(this.value)">
+                        <button type="button" class="btn btn-ghost btn-sm" onclick="loadCloudIcons(true)" title="从云端加载更多同款图标">
+                            <i class="fas fa-cloud-arrow-down"></i>
+                        </button>
+                    </div>
+                    <input type="hidden" id="dmIcon" value="fa-microchip">
+                    <div id="dmIconPicker" class="grid grid-cols-6 gap-1.5 p-2.5 border rounded-lg bg-muted" style="max-height: 220px; overflow-y: auto; border-color: var(--border);">
+                        <!-- JS Dynamically injected -->
+                    </div>
+                    <p id="dmIconHint" class="enum-hint mt-1.5">内置图标可搜索中文或英文名，点击云朵按钮可加载更多</p>
+                </div>
+
+                <div>
+                    <label class="form-label">主题颜色</label>
+                    <input type="hidden" id="dmColor" value="blue">
+                    <div id="dmColorPicker" class="flex flex-nowrap items-center justify-between gap-1.5 mt-1" style="padding: 4px 2px;">
+                        <!-- JS Dynamically injected -->
+                    </div>
+                </div>
+
+                <div id="dmPanelSizeField" class="hidden">
+                    <label class="form-label">面板尺寸（首页）</label>
+                    <input type="hidden" id="dmPanelSize" value="medium">
+                    <input type="hidden" id="dmPanelSizeTouched" value="0">
+                    <input type="hidden" id="dmPanelSizeOriginal" value="">
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" class="btn btn-ghost btn-sm panel-size-option" data-size="large" onclick="selectPanelSize('large')">大 · 整行</button>
+                        <button type="button" class="btn btn-ghost btn-sm panel-size-option" data-size="medium" onclick="selectPanelSize('medium')">中 · 两列</button>
+                        <button type="button" class="btn btn-ghost btn-sm panel-size-option" data-size="small" onclick="selectPanelSize('small')">小 · 三列</button>
+                    </div>
+                    <p id="dmPanelSizeHint" class="enum-hint mt-1.5">仅影响首页该传感器的卡片宽度；设置页原有的全局卡片大小选项保持不变。</p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="relative">
+                        <label class="form-label">数据类型</label>
+                        <div class="relative" id="dmDataTypeSelectWrap">
+                            <input type="hidden" id="dmDataType" value="int32">
+                            <div class="input input-sm flex items-center justify-between cursor-pointer" onclick="toggleCustomDropdown('dmDataTypeDropdown')">
+                                <span id="dmDataTypeText">整数 (int32)</span>
+                                <i class="fas fa-chevron-down text-tip" style="font-size: 10px;" id="dmDataTypeIcon"></i>
+                            </div>
+                            <div id="dmDataTypeDropdown" class="menu-pop hidden">
+                                <div style="max-height: 192px; overflow-y: auto;">
+                                    <div class="menu-item" onclick="selectCustomDropdown('dmDataType', 'int32', '整数 (int32)', 'dmDataTypeDropdown'); toggleStepInput();">整数 (int32)</div>
+                                    <div class="menu-item" onclick="selectCustomDropdown('dmDataType', 'float', '浮点数 (float)', 'dmDataTypeDropdown'); toggleStepInput();">浮点数 (float)</div>
+                                    <div class="menu-item" onclick="selectCustomDropdown('dmDataType', 'double', '双精度 (double)', 'dmDataTypeDropdown'); toggleStepInput();">双精度 (double)</div>
+                                    <div class="menu-item" onclick="selectCustomDropdown('dmDataType', 'bool', '布尔 (bool)', 'dmDataTypeDropdown'); toggleStepInput();">布尔 (bool)</div>
+                                    <div class="menu-item" onclick="selectCustomDropdown('dmDataType', 'string', '字符串 (string)', 'dmDataTypeDropdown'); toggleStepInput();">字符串 (string)</div>
+                                    <div class="menu-item hidden" id="dmDataTypeEnumOption" onclick="selectCustomDropdown('dmDataType', 'enum', '枚举 (enum)', 'dmDataTypeDropdown'); toggleStepInput();">枚举 (enum)</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label">步长</label>
+                        <input type="number" step="any" id="dmStep" placeholder="1" class="input input-sm">
+                    </div>
+                </div>
+
+                <div id="dmEnumFields" class="hidden flex flex-col gap-2 border-t pt-4" style="border-color: var(--border);">
+                    <div class="flex justify-between items-center">
+                        <label class="form-label" style="margin: 0;">枚举值（整数值 → 显示文本）</label>
+                        <span id="dmEnumAccess" class="text-xs text-tip">可读可写</span>
+                    </div>
+                    <p id="dmEnumHint" class="enum-hint">云端返回对应整数时显示右侧文本；在“控制”页点击文本即可把整数值下发给 OneNet。</p>
+                    <div id="dmEnumRows" class="flex flex-col gap-2">
+                        <!-- JS Dynamically injected -->
+                    </div>
+                    <button type="button" onclick="addEnumRow()" class="btn btn-ghost btn-sm text-accent"><i class="fas fa-plus mr-1"></i>添加枚举值</button>
+                </div>
+
+                <div id="dmSensorFields" class="hidden flex flex-col gap-4 border-t pt-4" style="border-color: var(--border);">
+                    <div>
+                        <label class="form-label">单位 (如 ppm, ℃, %)</label>
+                        <input type="text" id="dmUnit" class="input input-sm">
+                    </div>
+                    <div id="dmSettingRangeFields" class="flex flex-col gap-2">
+                        <label class="form-label" style="margin-bottom: 0;">设置范围 <span class="text-xs text-tip" style="font-weight: 400;">（来自 OneNet 物模型，只读）</span></label>
+                        <p class="text-xs text-tip" style="margin: 0;">数据本身的合法量程，来自 OneNet 物模型，不可修改；下方报警上下限不得超出此范围。</p>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="form-label text-accent" style="margin-bottom: 0;">最小值</label>
+                                <input type="number" step="any" id="dmRangeMin" class="input input-sm input-readonly" readonly title="来自 OneNet 物模型，只读不可修改">
+                            </div>
+                            <div>
+                                <label class="form-label text-danger" style="margin-bottom: 0;">最大值</label>
+                                <input type="number" step="any" id="dmRangeMax" class="input input-sm input-readonly" readonly title="来自 OneNet 物模型，只读不可修改">
+                            </div>
+                        </div>
+                    </div>
+                    <div id="dmRangeFields" class="flex flex-col gap-2">
+                        <label class="form-label" id="dmRangeLabel" style="margin-bottom: 0;">输入范围</label>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="form-label text-accent" id="dmMinLabel">下限</label>
+                                <input type="number" step="any" id="dmMin" class="input input-sm" oninput="updateRangeHint()">
+                            </div>
+                            <div>
+                                <label class="form-label text-danger" id="dmMaxLabel">上限</label>
+                                <input type="number" step="any" id="dmMax" class="input input-sm" oninput="updateRangeHint()">
+                            </div>
+                        </div>
+                        <p id="dmRangeHint" class="enum-hint"></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer" style="border-top: 1px solid var(--border);">
+                <button onclick="closeDeviceModal()" class="btn btn-ghost">取消</button>
+                <button onclick="saveDeviceModal()" class="btn btn-primary">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- OneNet Config Modal -->
+    <div class="modal-mask hidden" id="onenetModal">
+        <div class="modal-card relative z-10" style="width: 90%; max-width: 340px;">
+            <div class="modal-header" style="flex-direction: column; align-items: flex-start; gap: 4px;">
+                <h3 class="modal-title">OneNet 平台配置</h3>
+                <p class="modal-sub" style="line-height: 1.5;">在 OneNet 控制台创建产品与设备后，将以下信息完整复制到这里即可。</p>
+            </div>
+            <div class="p-5 flex flex-col gap-4">
+                <div>
+                    <label class="form-label">产品 ID (Product ID)</label>
+                    <p class="text-xs text-tip mb-1.5">来自 OneNet 控制台“产品管理”页面，例如：abc123。</p>
+                    <input type="text" id="configProductId" placeholder="例如：abc123" class="input input-sm">
+                </div>
+                <div>
+                    <label class="form-label">设备名称 (Device Name)</label>
+                    <p class="text-xs text-tip mb-1.5">来自该产品下的“设备列表”，需要与云端设备名称保持一致。</p>
+                    <input type="text" id="configDeviceName" placeholder="例如：机房网关001" class="input input-sm">
+                </div>
+                <div>
+                    <label class="form-label">鉴权 Token (Authorization)</label>
+                    <p class="text-xs text-tip mb-1.5">在设备详情页生成或复制完整 Token，包含签名与有效期信息。</p>
+                    <textarea id="configToken" rows="3" placeholder="粘贴从 OneNet 控制台复制的完整鉴权 Token" class="input input-sm mono break-all"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button onclick="closeOneNetConfigModal()" class="btn btn-ghost">取消</button>
+                <button onclick="saveOneNetConfigModal()" class="btn btn-primary">保存并重启</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Confirm Modal -->
+    <div id="confirmModal" class="modal-mask hidden">
+        <div class="modal-card" id="confirmModalContent">
+            <div class="modal-body">
+                <h3 class="modal-title mb-2" id="confirmTitle">确认操作</h3>
+                <p class="text-sm text-sub" id="confirmMessage">确定要执行此操作吗？</p>
+            </div>
+            <div class="modal-footer">
+                <button onclick="closeConfirmModal()" class="btn btn-ghost">取消</button>
+                <button id="confirmExecuteBtn" class="btn btn-primary">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="toast">
+        <i id="toastIcon" class="fas fa-check-circle text-ok"></i> <span id="toastMsg">操作成功</span>
+    </div>
+
+    <script>
+        let currentModel = getDataModel();
+
+        let confirmAction = null;
+
+        // Custom Dropdown Logic
+        function toggleCustomDropdown(dropdownId) {
+            const dropdown = document.getElementById(dropdownId);
+
+            // Close all other dropdowns
+            document.querySelectorAll('[id$="Dropdown"]').forEach(d => {
+                if (d.id !== dropdownId) d.classList.add('hidden');
+            });
+
+            dropdown.classList.toggle('hidden');
+        }
+
+        function selectCustomDropdown(inputId, value, text, dropdownId) {
+            document.getElementById(inputId).value = value;
+            document.getElementById(inputId + 'Text').innerText = text;
+            const dropdown = document.getElementById(dropdownId);
+            if (dropdown) dropdown.classList.add('hidden');
+        }
+
+        // Close dropdowns when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('#dmColorSelectWrap') && !e.target.closest('#dmDataTypeSelectWrap')) {
+                document.querySelectorAll('[id$="Dropdown"]').forEach(d => d.classList.add('hidden'));
+            }
+        });
+
+        function showConfirm(title, message, btnText, btnStyle, action) {
+            document.getElementById('confirmTitle').innerText = title;
+            document.getElementById('confirmMessage').innerText = message;
+
+            const execBtn = document.getElementById('confirmExecuteBtn');
+            execBtn.innerText = btnText;
+            execBtn.className = `btn ${btnStyle === 'danger' ? '' : 'btn-primary'}`;
+            if (btnStyle === 'danger') {
+                execBtn.style.background = 'var(--danger)';
+                execBtn.style.color = '#fff';
+            } else {
+                execBtn.style.background = '';
+                execBtn.style.color = '';
+            }
+
+            confirmAction = action;
+
+            const modal = document.getElementById('confirmModal');
+            modal.classList.remove('hidden');
+            setTimeout(() => modal.classList.add('show'), 30);
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirmModal');
+            modal.classList.remove('show');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                confirmAction = null;
+            }, 200);
+        }
+
+        document.getElementById('confirmExecuteBtn').addEventListener('click', () => {
+            if (confirmAction) confirmAction();
+            closeConfirmModal();
+        });
+
+        // --- 页面刷新时间设置 ---
+        const REFRESH_INPUT_FIELDS = [
+            ['index', '首页', 'refreshInputIndex'],
+            ['monitoring', '实时监测', 'refreshInputMonitoring'],
+            ['history', '历史数据', 'refreshInputHistory'],
+            ['control', '控制页', 'refreshInputControl']
+        ];
+
+        function renderRefreshSummary() {
+            const el = document.getElementById('refreshSettingsSummary');
+            if (!el) return;
+            const cfg = getRefreshIntervals();
+            el.innerText = `首页 ${cfg.index / 1000}s · 监测 ${cfg.monitoring / 1000}s · 历史 ${cfg.history / 1000}s · 控制 ${cfg.control / 1000}s`;
+        }
+
+        function openRefreshSettings() {
+            const cfg = getRefreshIntervals();
+            REFRESH_INPUT_FIELDS.forEach(entry => {
+                document.getElementById(entry[2]).value = String(Math.round(cfg[entry[0]] / 1000));
+            });
+            showModal('refreshSettingsModal');
+        }
+
+        function resetRefreshInputs() {
+            REFRESH_INPUT_FIELDS.forEach(entry => {
+                document.getElementById(entry[2]).value = String(Math.round(DEFAULT_REFRESH_INTERVALS[entry[0]] / 1000));
+            });
+            showToast('已填入默认值，点击保存生效');
+        }
+
+        function saveRefreshSettings() {
+            const values = {};
+            for (let i = 0; i < REFRESH_INPUT_FIELDS.length; i++) {
+                const entry = REFRESH_INPUT_FIELDS[i];
+                const raw = String(document.getElementById(entry[2]).value).trim();
+                const seconds = Number(raw);
+                if (!raw || !isFinite(seconds) || seconds < 1 || seconds > 3600 || Math.floor(seconds) !== seconds) {
+                    showToast(`${entry[1]}刷新时间需为 1~3600 的整数秒`);
+                    return;
+                }
+                values[entry[0]] = Math.round(seconds * 1000);
+            }
+            saveRefreshIntervals(values);
+            renderRefreshSummary();
+            hideModal('refreshSettingsModal');
+            showToast('刷新时间已保存，切换到对应页面后生效');
+        }
+
+        // --- 首页卡片大小设置（大 / 小两档） ---
+        let cardSizeDraft = getCardSize();
+
+        function renderCardSizeSummary() {
+            const el = document.getElementById('cardSizeSummary');
+            if (!el) return;
+            el.innerText = getCardSize() === 'small'
+                ? '小卡片 · 传感器三列 / 控制器整行'
+                : '大卡片 · 传感器两列 / 控制器整行';
+        }
+
+        function renderCardSizeOptions() {
+            document.getElementById('cardSizeOptionLarge').classList.toggle('active', cardSizeDraft === 'large');
+            document.getElementById('cardSizeOptionSmall').classList.toggle('active', cardSizeDraft === 'small');
+        }
+
+        function openCardSizeSettings() {
+            cardSizeDraft = getCardSize();
+            renderCardSizeOptions();
+            showModal('cardSizeModal');
+        }
+
+        function selectCardSizeOption(size) {
+            cardSizeDraft = size === 'small' ? 'small' : 'large';
+            renderCardSizeOptions();
+        }
+
+        function saveCardSizeSettings() {
+            saveCardSize(cardSizeDraft);
+            renderCardSizeSummary();
+            hideModal('cardSizeModal');
+            showToast('卡片大小已保存，返回首页生效');
+        }
+
+        function saveCollectIntervalSetting() {
+            const raw = String(document.getElementById('collectIntervalInput').value).trim();
+            const seconds = Number(raw);
+            if (!raw || !isFinite(seconds) || seconds < 1 || seconds > 3600 || Math.floor(seconds) !== seconds) {
+                showToast('采集间隔需为 1~3600 的整数秒');
+                return;
+            }
+            saveCollectInterval(seconds * 1000);
+            showToast(`采集间隔已保存为 ${seconds} 秒，设备在线时生效`);
+        }
+
+        function saveOfflineTimeoutSetting() {
+            const raw = String(document.getElementById('offlineTimeoutInput').value).trim();
+            const seconds = Number(raw);
+            if (!raw || !isFinite(seconds) || seconds < 30 || seconds > 86400 || Math.floor(seconds) !== seconds) {
+                showToast('离线判定时间需为 30~86400 的整数秒');
+                return;
+            }
+            saveOfflineTimeout(seconds * 1000);
+            if (typeof syncAlarmConfigToNative === 'function') syncAlarmConfigToNative();
+            showToast(`离线判定时间已保存为 ${seconds} 秒`);
+        }
+
+        function saveAlertRepeatSetting() {
+            const raw = String(document.getElementById('alertRepeatInput').value).trim();
+            const minutes = Number(raw);
+            if (!raw || !isFinite(minutes) || minutes < 1 || minutes > 1440 || Math.floor(minutes) !== minutes) {
+                showToast('重复提醒间隔需为 1~1440 的整数分钟');
+                return;
+            }
+            saveAlertRepeatInterval(minutes * 60 * 1000);
+            if (typeof syncAlarmConfigToNative === 'function') syncAlarmConfigToNative();
+            showToast(`异常重复提醒间隔已保存为 ${minutes} 分钟`);
+        }
+
+        function loadSettings() {
+            renderDeviceList();
+            renderIconPicker();
+            renderProfileHeader();
+            renderRefreshSummary();
+            renderCardSizeSummary();
+
+            let config = JSON.parse(localStorage.getItem('iot_config') || '{}');
+            const soundToggle = document.getElementById('toggle-sound');
+            if (config.soundAlert !== undefined) soundToggle.checked = config.soundAlert;
+            const pushToggle = document.getElementById('toggle-push');
+            if (pushToggle && typeof isAlarmPushEnabled === 'function') {
+                pushToggle.checked = isAlarmPushEnabled();
+            }
+
+            document.getElementById('collectIntervalInput').value = String(Math.round(getCollectInterval() / 1000));
+            document.getElementById('offlineTimeoutInput').value = String(Math.round(getOfflineTimeout() / 1000));
+            document.getElementById('alertRepeatInput').value = String(Math.round(getAlertRepeatInterval() / 60000));
+            document.getElementById('dashboardTitleInput').value = localStorage.getItem('iot_dashboard_title') || 'OneNet物联网后台';
+            document.getElementById('videoUrlInput').value = config.videoUrl || '';
+            document.getElementById('videoTitleInput').value = localStorage.getItem('iot_video_title') || '实时监控';
+
+            const onenetConfig = JSON.parse(localStorage.getItem('iot_onenet_config') || 'null');
+            const statusEl = document.getElementById('onenetStatusText');
+            if (statusEl) {
+                if (onenetConfig && onenetConfig.productId && onenetConfig.deviceName) {
+                    statusEl.innerText = `已绑定 ${onenetConfig.productId} / ${onenetConfig.deviceName}`;
+                    statusEl.classList.remove('text-tip');
+                    statusEl.classList.add('text-ok');
+                } else {
+                    statusEl.innerText = '未配置，点击后按提示填写即可连接云平台';
+                    statusEl.classList.remove('text-ok');
+                    statusEl.classList.add('text-tip');
+                }
+            }
+
+            const now = new Date();
+            document.getElementById('loginTime').innerText = `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}`;
+        }
+
+        function saveDashboardTitle() {
+            const input = document.getElementById('dashboardTitleInput');
+            const newTitle = input.value.trim();
+            if (newTitle) {
+                localStorage.setItem('iot_dashboard_title', newTitle);
+                showToast('标题已保存，返回首页即可查看');
+            } else {
+                localStorage.removeItem('iot_dashboard_title');
+                showToast('已恢复默认标题');
+                input.value = 'OneNet物联网后台';
+            }
+        }
+
+        function saveVideoUrl() {
+            const input = document.getElementById('videoUrlInput');
+            const url = input.value.trim();
+            let config = JSON.parse(localStorage.getItem('iot_config') || '{}');
+            config.videoUrl = url;
+            localStorage.setItem('iot_config', JSON.stringify(config));
+
+            // 网页部署（https）下填 http 地址会被浏览器拦截，给出提醒但不阻止保存
+            if (url && typeof isBlockedMixedContent === 'function' && isBlockedMixedContent(url)) {
+                showToast('已保存，但 HTTPS 网页会拦截 http 视频流，请改用 https 地址', 'warn');
+            } else {
+                showToast('已保存视频流地址');
+            }
+        }
+
+        function saveVideoTitle() {
+            const input = document.getElementById('videoTitleInput');
+            const newTitle = input.value.trim();
+            if (newTitle) {
+                localStorage.setItem('iot_video_title', newTitle);
+                showToast('视频标题已保存');
+            } else {
+                localStorage.removeItem('iot_video_title');
+                showToast('已恢复默认标题');
+                input.value = '实时监控';
+            }
+        }
+
+        document.getElementById('toggle-sound').addEventListener('change', function() {
+            let config = JSON.parse(localStorage.getItem('iot_config') || '{}');
+            config.soundAlert = this.checked;
+            localStorage.setItem('iot_config', JSON.stringify(config));
+            showToast(this.checked ? '警报音已开启' : '警报音已关闭');
+            if (typeof syncAlarmConfigToNative === 'function') syncAlarmConfigToNative();
+        });
+
+        document.getElementById('toggle-push').addEventListener('change', async function() {
+            const enabled = this.checked;
+            if (enabled && typeof hasNotificationPermission === 'function' && !hasNotificationPermission()) {
+                // 先请求通知权限，用户拒绝则回滚开关
+                if (typeof requestAlarmNotificationPermission === 'function') {
+                    requestAlarmNotificationPermission();
+                }
+                if (typeof syncAlarmConfigToNative === 'function') syncAlarmConfigToNative();
+                showToast('请先允许通知权限，否则后台报警无法推送');
+                return;
+            }
+            setNativeAlarmMonitor(enabled);
+            if (enabled && typeof syncAlarmConfigToNative === 'function') syncAlarmConfigToNative();
+            showToast(enabled ? '后台推送已开启，锁屏也能收到报警' : '后台推送已关闭');
+        });
+
+        // 页面加载后把当前配置同步给原生，确保原生服务使用最新的阈值与 OneNet 配置
+        setTimeout(function () {
+            if (typeof syncAlarmConfigToNative === 'function') syncAlarmConfigToNative();
+        }, 300);
+
+        let CLOUD_ICONS = [];
+        let cloudIconsAttempted = false;
+        let cloudStatus = '正在检查云端图标库';
+
+        const CLOUD_ICON_SOURCES = [
+            'css/font-awesome-all.css',
+            'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.css',
+            'https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.0.0/css/all.css',
+            'https://unpkg.com/@fortawesome/fontawesome-free@6.0.0/css/all.css'
+        ];
+
+        const ICON_CN_TERMS = {
+            'temperature': '温度', 'thermometer': '温度 温度计', 'half': '一半', 'full': '满',
+            'empty': '空', 'quarter': '四分之一', 'low': '低', 'high': '高',
+            'droplet': '水滴 湿度', 'water': '水 水位', 'wave': '波浪', 'rain': '雨 下雨',
+            'cloud': '云', 'sun': '太阳 阳光', 'moon': '月亮 夜间', 'snow': '雪 低温',
+            'wind': '风 通风', 'smog': '雾霾 烟雾', 'fire': '火', 'flame': '火焰',
+            'bolt': '闪电 电力', 'light': '灯 光线', 'bulb': '灯泡 照明', 'fan': '风扇 排风',
+            'plug': '插头 电源', 'power': '电源', 'toggle': '开关', 'switch': '开关',
+            'gear': '齿轮 设置', 'cog': '齿轮 设置', 'wrench': '扳手 维修', 'tool': '工具',
+            'hammer': '锤子', 'sliders': '调节 参数', 'play': '播放 启动', 'pause': '暂停',
+            'stop': '停止', 'sync': '同步 刷新', 'rotate': '旋转', 'arrow': '箭头',
+            'check': '勾选 完成', 'xmark': '叉号 关闭 错误', 'plus': '加号 添加',
+            'minus': '减号 减少', 'circle': '圆形', 'square': '方形', 'triangle': '三角形',
+            'exclamation': '警告 异常', 'info': '信息 提示', 'ban': '禁止', 'lock': '锁 安全',
+            'unlock': '解锁', 'key': '钥匙 密钥', 'shield': '盾牌 防护', 'eye': '眼睛 查看',
+            'bell': '铃铛 警报 通知', 'volume': '音量 声音', 'mute': '静音', 'door': '门',
+            'car': '汽车 车辆', 'bus': '公交 巴士', 'truck': '卡车 货车', 'plane': '飞机 发送',
+            'ship': '船 船舶', 'bicycle': '自行车', 'train': '火车', 'motorcycle': '摩托车',
+            'battery': '电池 电量', 'charge': '充电', 'charging': '充电', 'gas': '燃气 加油',
+            'oil': '油 机油', 'industry': '工业 工厂', 'warehouse': '仓库', 'box': '箱子 库存',
+            'boxes': '多个箱子 库存', 'pallet': '托盘', 'microchip': '芯片 控制器',
+            'chip': '芯片', 'server': '服务器 主机', 'desktop': '台式电脑', 'laptop': '笔记本',
+            'tablet': '平板', 'mobile': '手机', 'keyboard': '键盘', 'mouse': '鼠标',
+            'print': '打印机', 'hard': '硬盘', 'drive': '磁盘', 'database': '数据库 存储',
+            'camera': '摄像头 相机', 'video': '视频 监控', 'microphone': '麦克风 声音',
+            'headphones': '耳机', 'tv': '电视 屏幕', 'satellite': '卫星', 'wifi': '无线 WiFi',
+            'network': '网络', 'ethernet': '以太网 网线', 'bluetooth': '蓝牙',
+            'user': '用户', 'users': '用户组 多人', 'id': '身份', 'card': '卡片',
+            'chart': '图表 统计', 'line': '折线', 'bar': '柱状', 'pie': '饼图',
+            'calendar': '日历 日期', 'clock': '时钟 时间', 'stopwatch': '秒表 计时',
+            'hourglass': '沙漏 等待', 'clipboard': '剪贴板 记录', 'list': '列表 清单',
+            'file': '文件 文档', 'folder': '文件夹 目录', 'barcode': '条形码',
+            'qrcode': '二维码', 'tag': '标签', 'cart': '购物车', 'credit': '银行卡 支付',
+            'coin': '金币 费用', 'money': '金额', 'envelope': '邮件 信封', 'inbox': '收件箱',
+            'comment': '评论 消息', 'message': '消息', 'link': '链接 连接',
+            'paperclip': '附件', 'book': '书籍 手册', 'flask': '烧瓶 实验',
+            'microscope': '显微镜 检测', 'atom': '原子 科学', 'dna': '基因 生物',
+            'brain': '大脑 智能 AI', 'heart': '心脏 健康', 'lungs': '肺 呼吸',
+            'paw': '动物 宠物', 'fish': '鱼 水产', 'bug': '虫子 故障 调试',
+            'virus': '病毒 卫生', 'bone': '骨头 健康', 'leaf': '绿叶 植物',
+            'tree': '树木 森林', 'seedling': '幼苗 生长', 'umbrella': '雨伞 防雨',
+            'compass': '指南针 导航', 'map': '地图 导航', 'location': '定位 位置',
+            'globe': '地球 全球 网络', 'building': '建筑 楼宇', 'house': '房子 家庭',
+            'home': '首页 家庭', 'hospital': '医院 医疗', 'school': '学校 教育',
+            'store': '商店 门店', 'flag': '旗帜 标记', 'bookmark': '书签 收藏',
+            'star': '星标 评分 收藏', 'trash': '删除 垃圾桶', 'up': '向上 上升',
+            'down': '向下 下降', 'left': '向左', 'right': '向右', 'forward': '前进 快进',
+            'backward': '后退 快退', 'undo': '撤销 返回', 'redo': '重做 前进',
+            'spinner': '加载中 等待', 'thermo': '温度', 'lightbulb': '灯泡 照明'
+        };
+
+        function getAllIcons() {
+            const all = COMMON_ICONS.slice();
+            const pools = [
+                typeof FA_ICONS !== 'undefined' ? FA_ICONS : [],
+                CLOUD_ICONS
+            ];
+            pools.forEach(pool => {
+                (pool || []).forEach(icon => {
+                    if (all.indexOf(icon) === -1) all.push(icon);
+                });
+            });
+            return all;
+        }
+
+        function buildIconKeywords(icon) {
+            let text = (ICON_KEYWORDS[icon] || '') + ' ';
+            const parts = icon.replace(/^fa-/, '').split('-');
+            parts.forEach(part => {
+                if (ICON_CN_TERMS[part]) text += ' ' + ICON_CN_TERMS[part];
+            });
+            return (text + ' ' + parts.join(' ')).toLowerCase();
+        }
+
+        function renderIconPicker(keyword) {
+            const picker = document.getElementById('dmIconPicker');
+            const query = String(keyword || '').trim().toLowerCase();
+            const all = getAllIcons();
+            const matches = query ? all.filter(icon => buildIconKeywords(icon).indexOf(query) !== -1) : all;
+            const limit = 240;
+            const shown = matches.slice(0, limit);
+            picker.innerHTML = shown.length ? shown.map(icon => `
+                <div class="icon-option" data-icon="${icon}" onclick="selectIcon('${icon}')" title="${icon}">
+                    <i class="fas ${icon}"></i>
+                </div>
+            `).join('') : '<div class="text-xs text-tip p-2" style="grid-column: 1 / -1;">没有匹配的图标，换个关键词试试</div>';
+            selectIcon(document.getElementById('dmIcon').value);
+            const hint = document.getElementById('dmIconHint');
+            if (hint) {
+                hint.innerText = '共 ' + matches.length + ' 个图标，显示 ' + shown.length + ' 个；' + cloudStatus + '；支持中文或英文名搜索';
+            }
+        }
+
+        async function loadCloudIcons(force) {
+            if (!force && cloudIconsAttempted) return;
+            cloudIconsAttempted = true;
+            const hint = document.getElementById('dmIconHint');
+            cloudStatus = '正在检查云端图标库';
+            if (hint) hint.innerText = cloudStatus + '…';
+            let icons = [];
+            for (const url of CLOUD_ICON_SOURCES) {
+                try {
+                    const response = await fetch(url, { cache: 'force-cache' });
+                    if (!response.ok) throw new Error('HTTP ' + response.status);
+                    const css = await response.text();
+                    const pattern = /\.(fa-[a-z0-9-]+)::before/g;
+                    let match;
+                    while ((match = pattern.exec(css)) !== null) {
+                        if (icons.indexOf(match[1]) === -1) icons.push(match[1]);
+                    }
+                    if (icons.length) break;
+                } catch (e) {
+                    console.warn('Cloud icon source failed:', url, e);
+                }
+            }
+            cloudStatus = icons.length
+                ? '云端已同步 ' + icons.length + ' 个'
+                : '云端不可用，已使用内置完整图标库';
+            CLOUD_ICONS = icons;
+            renderIconPicker(document.getElementById('dmIconSearch').value);
+        }
+
+        function selectIcon(iconClass) {
+            document.getElementById('dmIcon').value = iconClass;
+            document.getElementById('dmSelectedIconPreview').innerHTML = `<i class="fas ${iconClass}"></i>`;
+
+            document.querySelectorAll('.icon-option').forEach(el => {
+                el.classList.toggle('selected', el.dataset.icon === iconClass);
+            });
+        }
+
+        // --- Device List Rendering ---
+        function renderDeviceList() {
+            const container = document.getElementById('deviceList');
+            container.innerHTML = '';
+
+            if (currentModel.sensors.length === 0 && currentModel.controls.length === 0 && (!currentModel.videoData || currentModel.videoData.length === 0)) {
+                container.innerHTML = `
+                    <div class="px-5 py-8 text-center">
+                        <div class="tile bg-muted text-tip mx-auto mb-3" style="width: 44px; height: 44px; font-size: 18px;">
+                            <i class="fas fa-inbox"></i>
+                        </div>
+                        <p class="text-sm text-tip">暂无数据模型</p>
+                        <p class="text-xs text-tip mt-1">点击右上角添加设备或附加数据</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const panelSizeLabels = { large: '大卡片', medium: '中卡片', small: '小卡片' };
+            const fmtLimit = v => (v !== undefined && v !== null && v !== '') ? v : '--';
+
+            const buildItem = (item, type) => {
+                const colors = COLOR_CLASSES[item.color] || COLOR_CLASSES['slate'];
+
+                // 传感器：原"传感器"徽章位置改为铃铛 + 报警上下限（数值型才支持上下限报警）
+                let alarmBadge = '';
+                if (type === 'sensor') {
+                    const isNumeric = item.dataType === 'int32' || item.dataType === 'float' || item.dataType === 'double'
+                        || item.min !== undefined || item.max !== undefined; // 兼容旧数据：无 dataType 但存了阈值
+                    if (isNumeric) {
+                        alarmBadge = `<span class="type-badge chip-orange" title="报警阈值，来自传感器自定义上下限"><i class="fas fa-bell" style="font-size: 8px;"></i>上限: ${fmtLimit(item.max)} 下限: ${fmtLimit(item.min)}</span>`;
+                    }
+                }
+
+                // 尺寸徽章（仅传感器，保留）
+                let sizeBadge = '';
+                if (type === 'sensor') {
+                    const effectiveSize = getSensorPanelSize(item);
+                    const inherited = !normalizePanelSize(item.panelSize);
+                    const sizeTitle = inherited
+                        ? `跟随全局卡片大小（当前：${panelSizeLabels[effectiveSize]}）`
+                        : '首页面板尺寸（已单独设置）';
+                    sizeBadge = `<span class="type-badge chip-slate" title="${sizeTitle}">${inherited ? '<i class="fas fa-link" style="font-size:8px;"></i>' : ''}${panelSizeLabels[effectiveSize]}</span>`;
+                }
+
+                return `
+                    <div class="cell cursor-pointer" onclick="editDevice('${type}', '${item.id}')">
+                        <div class="tile ${colors.bg}">
+                            <i class="fas ${item.icon}"></i>
+                        </div>
+                        <div class="cell-label">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h4 class="text-sm font-medium">${item.name}</h4>
+                                ${alarmBadge}
+                                ${sizeBadge}
+                            </div>
+                            <p class="text-xs text-tip mt-1 mono flex items-center gap-1.5">
+                                <i class="fas fa-cloud" style="font-size: 9px;"></i> ${item.cloudKey}
+                                <span style="opacity: .4;">|</span>
+                                <i class="fas fa-microchip" style="font-size: 9px;"></i> ${item.id}
+                            </p>
+                        </div>
+                        <i class="fas fa-edit chevron"></i>
+                    </div>
+                `;
+            };
+
+            // 每个分组单独一张卡片，标题在卡片外
+            const appendGroup = (title, icon, colorVar, items, type) => {
+                if (!items || items.length === 0) return;
+                container.innerHTML += `
+                    <div class="device-group-title">
+                        <i class="fas ${icon}" style="font-size: 11px; color: ${colorVar};"></i>
+                        <span>${title}</span>
+                        <span class="group-count">${items.length}</span>
+                    </div>
+                    <div class="list mb-3">
+                        ${items.map(it => buildItem(it, type)).join('')}
+                    </div>
+                `;
+            };
+
+            appendGroup('传感器', 'fa-satellite-dish', 'var(--hue-blue)', currentModel.sensors, 'sensor');
+            appendGroup('控制器', 'fa-sliders-h', 'var(--hue-green)', currentModel.controls, 'control');
+            appendGroup('视频数据', 'fa-video', 'var(--hue-purple)', currentModel.videoData, 'videoData');
+        }
+
+        // --- Device Modal ---
+        function openDeviceModal(type) {
+            document.getElementById('dmType').value = type;
+            toggleEnumOption(type);
+            document.getElementById('dmOriginalId').value = '';
+            document.getElementById('dmTitle').innerText = type === 'sensor' ? '添加传感器' : type === 'control' ? '添加控制器' : '添加视频附加数据';
+            document.getElementById('dmDeleteBtn').classList.add('hidden');
+
+            // Reset fields
+            document.getElementById('dmId').value = '';
+            document.getElementById('dmId').disabled = false;
+            document.getElementById('dmName').value = '';
+            document.getElementById('dmCloudKey').value = '';
+
+            // Reset custom dropdowns
+            renderColorPicker('blue');
+            document.getElementById('dmPanelSizeField').classList.toggle('hidden', type !== 'sensor');
+            renderPanelSizePicker(getSensorPanelSize({}), null);
+            selectCustomDropdown('dmDataType', type === 'sensor' || type === 'videoData' ? 'float' : 'bool', type === 'sensor' || type === 'videoData' ? '浮点数 (float)' : '布尔 (bool)', 'dmDataTypeDropdown');
+
+            document.getElementById('dmIconSearch').value = '';
+            renderIconPicker('');
+            selectIcon(type === 'sensor' ? 'fa-microchip' : type === 'control' ? 'fa-plug' : 'fa-users');
+            loadCloudIcons(false);
+
+            document.getElementById('dmStep').value = '1';
+            renderEnumRows(DEFAULT_ENUM_VALUES);
+
+            // 单位与阈值对所有数据模型都可用（控制器也保留）
+            document.getElementById('dmSensorFields').classList.remove('hidden');
+            document.getElementById('dmUnit').value = '';
+            // 新建时设置范围（物模型量程）为空：只能由物模型同步写入，手动新增不填
+            document.getElementById('dmRangeMin').value = '';
+            document.getElementById('dmRangeMax').value = '';
+            document.getElementById('dmMin').value = '0';
+            document.getElementById('dmMax').value = '100';
+
+            toggleStepInput();
+            showModal('deviceModal');
+        }
+
+        function editDevice(type, id) {
+            const list = type === 'sensor' ? currentModel.sensors : type === 'control' ? currentModel.controls : (currentModel.videoData || []);
+            const device = list.find(d => d.id === id);
+            if (!device) return;
+
+            document.getElementById('dmType').value = type;
+            toggleEnumOption(type);
+            document.getElementById('dmOriginalId').value = id;
+            document.getElementById('dmTitle').innerText = '编辑设备';
+            document.getElementById('dmDeleteBtn').classList.remove('hidden');
+
+            document.getElementById('dmId').value = device.id;
+            document.getElementById('dmId').disabled = true; // Prevent changing ID of existing
+            document.getElementById('dmName').value = device.name;
+            document.getElementById('dmCloudKey').value = device.cloudKey;
+            document.getElementById('dmIcon').value = device.icon;
+
+            // Set custom dropdowns
+            renderColorPicker(device.color || 'blue');
+            document.getElementById('dmPanelSizeField').classList.toggle('hidden', type !== 'sensor');
+            renderPanelSizePicker(getSensorPanelSize(device), device.panelSize, false);
+
+            const typeOptions = { 'int32': '整数 (int32)', 'float': '浮点数 (float)', 'double': '双精度 (double)', 'bool': '布尔 (bool)', 'string': '字符串 (string)', 'enum': '枚举 (enum)' };
+            const dt = device.dataType || (type === 'sensor' || type === 'videoData' ? 'float' : 'bool');
+            selectCustomDropdown('dmDataType', dt, typeOptions[dt] || (type === 'sensor' || type === 'videoData' ? '浮点数 (float)' : '布尔 (bool)'), 'dmDataTypeDropdown');
+
+            document.getElementById('dmIconSearch').value = '';
+            renderIconPicker('');
+            selectIcon(device.icon || (type === 'sensor' ? 'fa-microchip' : type === 'control' ? 'fa-plug' : 'fa-users'));
+            loadCloudIcons(false);
+
+            document.getElementById('dmStep').value = device.step || '1';
+            const savedEnumValues = getEnumValues(device);
+            renderEnumRows(savedEnumValues.length ? savedEnumValues : DEFAULT_ENUM_VALUES);
+
+            // 单位与阈值对所有数据模型都可用（控制器也保留）
+            document.getElementById('dmSensorFields').classList.remove('hidden');
+            document.getElementById('dmUnit').value = device.unit || '';
+            // 设置范围（物模型量程）；旧数据无该字段时回退到报警阈值，方便平滑升级
+            const inheritedRange = getSensorRange(device);
+            document.getElementById('dmRangeMin').value = inheritedRange.min !== null ? inheritedRange.min : '';
+            document.getElementById('dmRangeMax').value = inheritedRange.max !== null ? inheritedRange.max : '';
+            document.getElementById('dmMin').value = device.min !== undefined ? device.min : 0;
+            document.getElementById('dmMax').value = device.max !== undefined ? device.max : 100;
+
+            toggleStepInput();
+            showModal('deviceModal');
+        }
+
+        const DEFAULT_ENUM_VALUES = [{ value: 0, label: '正常' }, { value: 1, label: '异常' }];
+
+        // 枚举可用于控制器（可写）和传感器（只读展示）
+        function toggleEnumOption(type) {
+            const option = document.getElementById('dmDataTypeEnumOption');
+            if (option) option.classList.toggle('hidden', type !== 'control' && type !== 'sensor');
+            const access = document.getElementById('dmEnumAccess');
+            const hint = document.getElementById('dmEnumHint');
+            if (access) access.innerText = type === 'sensor' ? '只读' : '可读可写';
+            if (hint) hint.innerText = type === 'sensor'
+                ? '云端返回对应整数时显示右侧文本，仅用于展示，不能下发控制。'
+                : '云端返回对应整数时显示右侧文本；在“控制”页点击文本即可把整数值下发给 OneNet。';
+        }
+
+        function toggleEnumAlarm(el) {
+            el.parentElement.classList.toggle('on', el.checked);
+        }
+
+        function addEnumRow(value = '', label = '', alarm = false, focus = false) {
+            const container = document.getElementById('dmEnumRows');
+            if (!container) return;
+            const row = document.createElement('div');
+            row.className = 'enum-row';
+            row.innerHTML = `
+                <input type="number" step="1" class="input input-sm enum-value-input" value="${escapeHtml(value)}" placeholder="整数值">
+                <input type="text" class="input input-sm enum-label-input" lang="zh-CN" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="${escapeHtml(label)}" placeholder="显示文本，如 温度过高">
+                <label class="enum-alarm-toggle ${alarm ? 'on' : ''}" title="上报此状态时触发异常报警，方便 APP 推送">
+                    <input type="checkbox" class="enum-alarm-input" ${alarm ? 'checked' : ''} onchange="toggleEnumAlarm(this)">报警
+                </label>
+                <button type="button" class="enum-del-btn" onclick="this.parentElement.remove()" title="删除此枚举值"><i class="fas fa-trash-alt text-xs"></i></button>
+            `;
+            container.appendChild(row);
+            if (focus) row.querySelector('.enum-label-input').focus();
+        }
+
+        function renderEnumRows(values) {
+            const container = document.getElementById('dmEnumRows');
+            if (!container) return;
+            container.innerHTML = '';
+            const list = (Array.isArray(values) && values.length) ? values : DEFAULT_ENUM_VALUES;
+            list.forEach(v => addEnumRow(v.value, v.label, v.alarm === true));
+        }
+
+        function collectEnumValues() {
+            return Array.from(document.querySelectorAll('#dmEnumRows .enum-row')).map(row => ({
+                value: row.querySelector('.enum-value-input').value.trim(),
+                label: row.querySelector('.enum-label-input').value.trim(),
+                alarm: !!(row.querySelector('.enum-alarm-input') && row.querySelector('.enum-alarm-input').checked)
+            })).filter(v => v.value !== '' || v.label !== '');
+        }
+
+        function validateEnumValues() {
+            const values = collectEnumValues();
+            if (values.length === 0) { showToast('请至少添加一个枚举值'); return null; }
+            const seen = new Set();
+            const result = [];
+            for (const v of values) {
+                if (!/^-?\d+$/.test(v.value)) { showToast(`枚举值「${v.value}」必须是整数`); return null; }
+                if (!v.label) { showToast('请填写枚举显示文本'); return null; }
+                if (seen.has(v.value)) { showToast(`枚举值 ${v.value} 重复，请使用不同整数`); return null; }
+                seen.add(v.value);
+                result.push({ value: Number(v.value), label: v.label, alarm: v.alarm });
+            }
+            return result;
+        }
+
+        const COLOR_SWATCHES = [
+            { key: 'blue', label: '蓝色', css: '--hue-blue' },
+            { key: 'orange', label: '橙色', css: '--hue-orange' },
+            { key: 'red', label: '红色', css: '--hue-red' },
+            { key: 'green', label: '绿色', css: '--hue-green' },
+            { key: 'slate', label: '灰色', css: '--hue-slate' },
+            { key: 'cyan', label: '青色', css: '--hue-cyan' },
+            { key: 'teal', label: '青绿色', css: '--hue-teal' },
+            { key: 'yellow', label: '黄色', css: '--hue-yellow' },
+            { key: 'purple', label: '紫色', css: '--hue-purple' },
+            { key: 'pink', label: '粉色', css: '--hue-pink' }
+        ];
+
+        function renderColorPicker(selected) {
+            const picker = document.getElementById('dmColorPicker');
+            if (!picker) return;
+            const current = COLOR_SWATCHES.some(c => c.key === selected) ? selected : 'blue';
+            picker.innerHTML = COLOR_SWATCHES.map(c => `
+                <div class="color-swatch ${c.key === current ? 'selected' : ''}"
+                     data-color="${c.key}" style="--swatch: var(${c.css});" title="${c.label}"
+                     onclick="selectDeviceColor('${c.key}')"></div>
+            `).join('');
+            document.getElementById('dmColor').value = current;
+        }
+
+        function selectDeviceColor(key) {
+            document.getElementById('dmColor').value = key;
+            document.querySelectorAll('#dmColorPicker .color-swatch').forEach(el => {
+                el.classList.toggle('selected', el.dataset.color === key);
+            });
+        }
+
+        function renderPanelSizePicker(size, originalSize, touched) {
+            const explicit = normalizePanelSize(originalSize);
+            const current = normalizePanelSize(size) || getSensorPanelSize({});
+            const isTouched = touched === true;
+            document.getElementById('dmPanelSize').value = current;
+            document.getElementById('dmPanelSizeOriginal').value = explicit || '';
+            document.getElementById('dmPanelSizeTouched').value = isTouched ? '1' : '0';
+            document.querySelectorAll('#dmPanelSizeField .panel-size-option').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.size === current);
+            });
+            const hint = document.getElementById('dmPanelSizeHint');
+            if (hint) {
+                const names = { large: '大卡片（整行）', medium: '中卡片（两列）', small: '小卡片（三列）' };
+                hint.innerText = (isTouched || explicit)
+                    ? `已单独设为${names[current]}，仅影响首页该传感器；设置页原有的全局尺寸选项保持不变。`
+                    : `当前跟随全局卡片大小（${names[current]}）；选择某个尺寸后会固定下来，不再随全局变化。`;
+            }
+        }
+
+        function selectPanelSize(size) {
+            renderPanelSizePicker(size, document.getElementById('dmPanelSizeOriginal').value || null, true);
+        }
+
+        // 读取只读的「设置范围」（来自 OneNet 物模型量程），无效/空返回 null
+        function getSettingRangeValues() {
+            const rMinEl = document.getElementById('dmRangeMin');
+            const rMaxEl = document.getElementById('dmRangeMax');
+            const rMinRaw = (rMinEl ? rMinEl.value : '').trim();
+            const rMaxRaw = (rMaxEl ? rMaxEl.value : '').trim();
+            const rMin = rMinRaw !== '' && !isNaN(Number(rMinRaw)) ? Number(rMinRaw) : null;
+            const rMax = rMaxRaw !== '' && !isNaN(Number(rMaxRaw)) ? Number(rMaxRaw) : null;
+            return { min: rMin, max: rMax };
+        }
+
+        // 传感器报警上下限是否超出物模型设置范围；返回越界范围描述，未越界返回 null
+        function thresholdOutOfSettingRange(min, max) {
+            const r = getSettingRangeValues();
+            const lowOut = min !== null && r.min !== null && min < r.min;
+            const highOut = max !== null && r.max !== null && max > r.max;
+            if (!lowOut && !highOut) return null;
+            return `设置范围 ${r.min === null ? '不限' : r.min} ~ ${r.max === null ? '不限' : r.max}`;
+        }
+
+        function updateRangeHint() {
+            const hint = document.getElementById('dmRangeHint');
+            if (!hint) return;
+            const minRaw = document.getElementById('dmMin').value.trim();
+            const maxRaw = document.getElementById('dmMax').value.trim();
+            if (!minRaw && !maxRaw) {
+                hint.innerText = '不填则不限制范围';
+                hint.classList.remove('range-warn');
+                return;
+            }
+            const min = minRaw === '' ? null : Number(minRaw);
+            const max = maxRaw === '' ? null : Number(maxRaw);
+            if (min !== null && isNaN(min) || max !== null && isNaN(max)) {
+                hint.innerText = '请输入有效数字';
+                hint.classList.add('range-warn');
+                return;
+            }
+            if (min !== null && max !== null && min >= max) {
+                hint.innerText = '下限必须小于上限';
+                hint.classList.add('range-warn');
+                return;
+            }
+            // 传感器：报警上下限不得超出 OneNet 物模型设置范围（与控制器同款红色提示）
+            if (document.getElementById('dmType').value === 'sensor') {
+                const out = thresholdOutOfSettingRange(min, max);
+                if (out) {
+                    hint.innerText = `超出范围：${out}`;
+                    hint.classList.add('range-warn');
+                    return;
+                }
+            }
+            hint.innerText = `允许范围：${min === null ? '不限' : min} ~ ${max === null ? '不限' : max}`;
+            hint.classList.remove('range-warn');
+        }
+
+        function isRangeDataType(type) {
+            return type === 'int32' || type === 'float' || type === 'double' || type === 'enum';
+        }
+
+        function toggleStepInput() {
+            const type = document.getElementById('dmDataType').value;
+            const isEnum = type === 'enum';
+            const stepInput = document.getElementById('dmStep');
+            const enumFields = document.getElementById('dmEnumFields');
+            const rangeFields = document.getElementById('dmRangeFields');
+            const settingRangeFields = document.getElementById('dmSettingRangeFields');
+            if (enumFields) {
+                const wasHidden = enumFields.classList.contains('hidden');
+                enumFields.classList.toggle('hidden', !isEnum);
+                if (isEnum && wasHidden) renderEnumRows(collectEnumValues());
+            }
+            if (rangeFields) {
+                const isControl = document.getElementById('dmType').value === 'control';
+                const rangeVisible = isRangeDataType(type) && !(type === 'enum' && !isControl);
+                rangeFields.classList.toggle('hidden', !rangeVisible);
+                document.getElementById('dmRangeLabel').innerText = isControl ? '输入范围（权限限制）' : '自定义上下限（报警阈值）';
+                document.getElementById('dmMinLabel').innerText = isControl ? '下限（最小值）' : '下限阈值';
+                document.getElementById('dmMaxLabel').innerText = isControl ? '上限（最大值）' : '上限阈值';
+                // 设置范围只对数值型数据有意义；bool/string 隐藏，枚举传感器也隐藏（枚举无量程）
+                if (settingRangeFields) settingRangeFields.classList.toggle('hidden', !rangeVisible);
+                updateRangeHint();
+            }
+            if (type === 'int32' || type === 'float' || type === 'double') {
+                stepInput.disabled = false;
+                stepInput.style.opacity = '';
+            } else {
+                stepInput.disabled = true;
+                stepInput.value = '';
+                stepInput.style.opacity = '0.5';
+            }
+        }
+
+        function saveDeviceModal() {
+            const type = document.getElementById('dmType').value;
+            const originalId = document.getElementById('dmOriginalId').value;
+            const id = document.getElementById('dmId').value.trim();
+
+            if (!id || !/^[a-zA-Z0-9_]+$/.test(id)) {
+                showToast('内部ID必须为英文字母、数字或下划线');
+                return;
+            }
+
+            const device = {
+                id: id,
+                name: document.getElementById('dmName').value.trim() || '未命名',
+                cloudKey: document.getElementById('dmCloudKey').value.trim() || id,
+                icon: document.getElementById('dmIcon').value.trim() || (type === 'sensor' ? 'fa-microchip' : 'fa-plug'),
+                color: document.getElementById('dmColor').value,
+                dataType: document.getElementById('dmDataType').value,
+                step: parseFloat(document.getElementById('dmStep').value) || 1
+            };
+
+            if (type === 'sensor') {
+                const panelSize = normalizePanelSize(document.getElementById('dmPanelSize').value);
+                const touched = document.getElementById('dmPanelSizeTouched').value === '1';
+                const originalSize = normalizePanelSize(document.getElementById('dmPanelSizeOriginal').value);
+                if (touched && panelSize) device.panelSize = panelSize;
+                else if (originalSize) device.panelSize = originalSize; // 未改过则保留原有单卡设置或继续跟随全局
+            }
+
+            const rangeEnabled = !document.getElementById('dmRangeFields').classList.contains('hidden');
+            const settingRangeEnabled = !document.getElementById('dmSettingRangeFields').classList.contains('hidden');
+            let min = null;
+            let max = null;
+            if (rangeEnabled) {
+                const minRaw = document.getElementById('dmMin').value.trim();
+                const maxRaw = document.getElementById('dmMax').value.trim();
+                if (minRaw !== '') min = Number(minRaw);
+                if (maxRaw !== '') max = Number(maxRaw);
+                if ((minRaw !== '' && isNaN(min)) || (maxRaw !== '' && isNaN(max))) {
+                    showToast('自定义上下限必须是有效数字');
+                    return;
+                }
+                if (min !== null && max !== null && min >= max) {
+                    showToast('自定义上下限无效：下限必须小于上限');
+                    return;
+                }
+            }
+
+            // 设置范围（物模型量程），仅数值型数据保存；bool/string 不保存
+            let rangeMin = null;
+            let rangeMax = null;
+            if (settingRangeEnabled) {
+                const rMinRaw = document.getElementById('dmRangeMin').value.trim();
+                const rMaxRaw = document.getElementById('dmRangeMax').value.trim();
+                if (rMinRaw !== '') rangeMin = Number(rMinRaw);
+                if (rMaxRaw !== '') rangeMax = Number(rMaxRaw);
+                if ((rMinRaw !== '' && isNaN(rangeMin)) || (rMaxRaw !== '' && isNaN(rangeMax))) {
+                    showToast('设置范围必须是有效数字');
+                    return;
+                }
+                if (rangeMin !== null && rangeMax !== null && rangeMin >= rangeMax) {
+                    showToast('设置范围无效：最小值必须小于最大值');
+                    return;
+                }
+                // 传感器报警上下限不得超出 OneNet 物模型设置范围（控制器规则不变）
+                if (type === 'sensor') {
+                    const lowOut = min !== null && rangeMin !== null && min < rangeMin;
+                    const highOut = max !== null && rangeMax !== null && max > rangeMax;
+                    if (lowOut || highOut) {
+                        const srText = `设置范围 ${rangeMin === null ? '不限' : rangeMin} ~ ${rangeMax === null ? '不限' : rangeMax}`;
+                        showToast(`超出范围（${srText}）`, 'warn');
+                        return;
+                    }
+                }
+            }
+
+            if (device.dataType === 'enum') {
+                const enumValues = validateEnumValues();
+                if (!enumValues) return;
+                if (min !== null || max !== null) {
+                    const out = enumValues.find(v => (min !== null && v.value < min) || (max !== null && v.value > max));
+                    if (out) {
+                        showToast(`枚举值 ${out.value} 超出范围（${min === null ? '不限' : min} ~ ${max === null ? '不限' : max}）`);
+                        return;
+                    }
+                }
+                device.enumValues = enumValues;
+                device.step = 1;
+            } else {
+                delete device.enumValues;
+            }
+
+            device.unit = document.getElementById('dmUnit').value.trim();
+            if (rangeEnabled) {
+                if (min !== null) device.min = min;
+                else delete device.min;
+                if (max !== null) device.max = max;
+                else delete device.max;
+            } else {
+                // bool / string 不需要范围设置
+                delete device.min;
+                delete device.max;
+            }
+            if (settingRangeEnabled) {
+                if (rangeMin !== null) device.rangeMin = rangeMin;
+                else delete device.rangeMin;
+                if (rangeMax !== null) device.rangeMax = rangeMax;
+                else delete device.rangeMax;
+            } else {
+                delete device.rangeMin;
+                delete device.rangeMax;
+            }
+
+            const list = type === 'sensor' ? currentModel.sensors : type === 'control' ? currentModel.controls : (currentModel.videoData = currentModel.videoData || []);
+
+            if (originalId) {
+                const idx = list.findIndex(d => d.id === originalId);
+                if (idx !== -1) list[idx] = device;
+            } else {
+                if (currentModel.sensors.find(d => d.id === id) ||
+                    currentModel.controls.find(d => d.id === id) ||
+                    (currentModel.videoData && currentModel.videoData.find(d => d.id === id))) {
+                    showToast('ID已存在，请使用其他ID');
+                    return;
+                }
+                list.push(device);
+            }
+
+            saveDataModel(currentModel);
+            localStorage.removeItem('iot_latest_data'); // 清除缓存强制拉取最新配置数据
+            renderDeviceList();
+            closeDeviceModal();
+            showToast('设备已保存');
+            if (typeof syncAlarmConfigToNative === 'function') syncAlarmConfigToNative();
+        }
+
+        function deleteCurrentDevice() {
+            showConfirm(
+                '删除设备',
+                '确定要删除此设备吗？相关的UI卡片和历史数据将不再显示。',
+                '确认删除',
+                'danger',
+                () => {
+                    const type = document.getElementById('dmType').value;
+                    const id = document.getElementById('dmOriginalId').value;
+                    const list = type === 'sensor' ? currentModel.sensors : type === 'control' ? currentModel.controls : (currentModel.videoData || []);
+
+                    const idx = list.findIndex(d => d.id === id);
+                    if (idx !== -1) {
+                        list.splice(idx, 1);
+                        saveDataModel(currentModel);
+                        localStorage.removeItem('iot_latest_data'); // 清除缓存强制拉取最新配置数据
+                        renderDeviceList();
+                        if (typeof syncAlarmConfigToNative === 'function') syncAlarmConfigToNative();
+                    }
+                    closeDeviceModal();
+                    showToast('设备已删除');
+                }
+            );
+        }
+
+        function closeDeviceModal() { hideModal('deviceModal'); }
+
+        // --- OneNet Modal ---
+        function openOneNetConfigModal() {
+            const userConfig = JSON.parse(localStorage.getItem('iot_onenet_config') || 'null');
+            if (userConfig) {
+                document.getElementById('configProductId').value = userConfig.productId || '';
+                document.getElementById('configDeviceName').value = userConfig.deviceName || '';
+                document.getElementById('configToken').value = userConfig.token || '';
+            }
+            showModal('onenetModal');
+        }
+
+        function closeOneNetConfigModal() { hideModal('onenetModal'); }
+
+        function saveOneNetConfigModal() {
+            const productId = document.getElementById('configProductId').value.trim();
+            const deviceName = document.getElementById('configDeviceName').value.trim();
+            const token = document.getElementById('configToken').value.trim();
+
+            if (!productId || !deviceName || !token) { showToast('请填写完整的产品ID、设备名称和Token'); return; }
+
+            localStorage.setItem('iot_onenet_config', JSON.stringify({ productId, deviceName, token }));
+            // 清除旧的设备缓存和报警，避免串台
+            localStorage.removeItem('iot_latest_data');
+            localStorage.removeItem('iot_history_data');
+            localStorage.removeItem('iot_alerts');
+            localStorage.removeItem('iot_alarm_states');
+            if (typeof clearNativeAlarmStates === 'function') clearNativeAlarmStates();
+
+            closeOneNetConfigModal();
+            showToast('云平台配置已保存，即将重新加载...');
+            setTimeout(() => window.location.reload(), 1000);
+        }
+
+        // --- User Profile ---
+        const DEFAULT_PROFILE = { name: '管理员', id: '', avatarMode: 'default', avatarData: '', avatarColor: '#94a3b8' };
+        const PROFILE_COLORS = ['#4f46e5', '#0891b2', '#059669', '#d97706', '#dc2626', '#7c3aed'];
+        let profileDraft = null;
+
+        function getProfile() {
+            let saved = {};
+            try { saved = JSON.parse(localStorage.getItem('iot_user_profile') || '{}') || {}; } catch (e) { saved = {}; }
+            return Object.assign({}, DEFAULT_PROFILE, saved);
+        }
+
+        function xmlEscape(value) {
+            return String(value).replace(/[&<>"']/g, ch => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;'
+            })[ch]);
+        }
+
+        function buildTextAvatar(text, color) {
+            const label = (String(text || '').trim().slice(0, 2)) || '?';
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">`
+                + `<rect width="120" height="120" rx="24" fill="${color || DEFAULT_PROFILE.avatarColor}"/>`
+                + `<text x="60" y="62" text-anchor="middle" dominant-baseline="central" fill="#ffffff" font-family="sans-serif" font-size="46" font-weight="600">${xmlEscape(label)}</text></svg>`;
+            return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        }
+
+        function buildBlankAvatar() {
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">`
+                + `<rect width="120" height="120" rx="24" fill="#e5e7eb"/></svg>`;
+            return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        }
+
+        // 常用灰色矢量人像（默认头像）
+        function buildAvatarIcon() {
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">`
+                + `<rect width="120" height="120" rx="24" fill="#e5e7eb"/>`
+                + `<circle cx="60" cy="46" r="20" fill="#9ca3af"/>`
+                + `<path d="M22 108c0-21 17-34 38-34s38 13 38 34z" fill="#9ca3af"/>`
+                + `</svg>`;
+            return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        }
+
+        function getAvatarSrc(profile) {
+            if (profile.avatarMode === 'avatar') return buildAvatarIcon();
+            if (profile.avatarMode === 'blank') return buildBlankAvatar();
+            if (profile.avatarMode === 'text') return buildTextAvatar(profile.avatarData, profile.avatarColor);
+            if (profile.avatarMode === 'url' || profile.avatarMode === 'upload') return profile.avatarData || buildAvatarIcon();
+            return buildAvatarIcon();
+        }
+
+        function handleAvatarError(img) {
+            if (img.dataset.fallback) return;
+            img.dataset.fallback = '1';
+            img.src = buildAvatarIcon();
+        }
+
+        function renderProfileHeader() {
+            const profile = getProfile();
+            const img = document.getElementById('profileAvatarImg');
+            delete img.dataset.fallback;
+            img.onerror = () => handleAvatarError(img);
+            img.src = getAvatarSrc(profile);
+            document.getElementById('profileName').innerText = profile.name;
+            document.getElementById('profileId').innerText = profile.id ? 'ID: ' + profile.id : '';
+            const summary = document.getElementById('profileSummary');
+            if (summary) summary.innerText = profile.id ? profile.name + ' · ID: ' + profile.id : profile.name;
+        }
+
+        function openProfileModal() {
+            profileDraft = getProfile();
+            // 旧版本保存的“人像/空白”统一按“默认”矢量人像处理
+            if (profileDraft.avatarMode === 'avatar' || profileDraft.avatarMode === 'blank') {
+                profileDraft.avatarMode = 'default';
+            }
+            profileDraft.uploadData = profileDraft.avatarMode === 'upload' ? profileDraft.avatarData : '';
+            document.getElementById('profileNameInput').value = profileDraft.name;
+            document.getElementById('profileIdInput').value = profileDraft.id;
+            document.getElementById('profileAvatarUrl').value = profileDraft.avatarMode === 'url' ? profileDraft.avatarData : '';
+            document.getElementById('profileAvatarText').value = profileDraft.avatarMode === 'text' ? profileDraft.avatarData : '';
+            document.getElementById('profileAvatarFile').value = '';
+            renderColorSwatches();
+            selectAvatarMode(profileDraft.avatarMode);
+            showModal('profileModal');
+        }
+
+        function closeProfileModal() { hideModal('profileModal'); }
+
+        function selectAvatarMode(mode) {
+            if (!profileDraft) return;
+            profileDraft.avatarMode = mode;
+            document.querySelectorAll('.avatar-tab').forEach(tab => {
+                tab.classList.toggle('active', tab.dataset.mode === mode);
+            });
+            ['default', 'upload', 'url', 'text'].forEach(key => {
+                const el = document.getElementById('profileMode' + key.charAt(0).toUpperCase() + key.slice(1));
+                if (el) el.classList.toggle('hidden', key !== mode);
+            });
+            if (mode === 'url') {
+                profileDraft.avatarData = document.getElementById('profileAvatarUrl').value.trim();
+            } else if (mode === 'text') {
+                profileDraft.avatarData = document.getElementById('profileAvatarText').value.trim().slice(0, 2);
+            } else if (mode === 'upload') {
+                profileDraft.avatarData = profileDraft.uploadData || '';
+            } else {
+                profileDraft.avatarData = '';
+            }
+            updateProfilePreview();
+        }
+
+        function renderColorSwatches() {
+            const wrap = document.getElementById('profileColorSwatches');
+            if (!wrap || !profileDraft) return;
+            wrap.innerHTML = PROFILE_COLORS.map(color =>
+                `<div class="profile-swatch ${color === profileDraft.avatarColor ? 'selected' : ''}" `
+                + `style="background: ${color};" onclick="selectProfileColor('${color}')"></div>`
+            ).join('');
+        }
+
+        function selectProfileColor(color) {
+            if (!profileDraft) return;
+            profileDraft.avatarColor = color;
+            renderColorSwatches();
+            if (profileDraft.avatarMode === 'text') updateProfilePreview();
+        }
+
+        function updateProfilePreview() {
+            if (!profileDraft) return;
+            const img = document.getElementById('profilePreviewImg');
+            delete img.dataset.fallback;
+            img.onerror = () => {
+                if (img.dataset.fallback) return;
+                img.dataset.fallback = '1';
+                img.src = buildAvatarIcon();
+            };
+            img.src = getAvatarSrc(profileDraft);
+        }
+
+        function saveProfileModal() {
+            const name = document.getElementById('profileNameInput').value.trim();
+            const id = document.getElementById('profileIdInput').value.trim();
+            if (!name) { showToast('昵称不能为空'); return; }
+            if (profileDraft.avatarMode === 'url') {
+                profileDraft.avatarData = document.getElementById('profileAvatarUrl').value.trim();
+            } else if (profileDraft.avatarMode === 'text') {
+                profileDraft.avatarData = document.getElementById('profileAvatarText').value.trim().slice(0, 2);
+            }
+            localStorage.setItem('iot_user_profile', JSON.stringify({
+                name: name,
+                id: id,
+                avatarMode: profileDraft.avatarMode,
+                avatarData: profileDraft.avatarData || '',
+                avatarColor: profileDraft.avatarColor
+            }));
+            renderProfileHeader();
+            closeProfileModal();
+            showToast('个人资料已保存');
+        }
+
+        document.getElementById('profileAvatarUrl').addEventListener('input', function() {
+            if (profileDraft && profileDraft.avatarMode === 'url') {
+                profileDraft.avatarData = this.value.trim();
+                updateProfilePreview();
+            }
+        });
+        document.getElementById('profileAvatarText').addEventListener('input', function() {
+            if (profileDraft && profileDraft.avatarMode === 'text') {
+                profileDraft.avatarData = this.value.trim().slice(0, 2);
+                updateProfilePreview();
+            }
+        });
+        function acceptAvatarDataUrl(dataUrl) {
+            if (!profileDraft || !dataUrl) return;
+            profileDraft.uploadData = dataUrl;
+            profileDraft.avatarData = dataUrl;
+            updateProfilePreview();
+            showToast('图片已选择，点击保存生效');
+        }
+
+        // App 内通过原生相册选择头像（比 WebView file input 更可靠）；浏览器环境回退到隐藏的 file input
+        function pickAvatarImage() {
+            if (window.AndroidApp && typeof window.AndroidApp.pickAvatarImage === 'function') {
+                try {
+                    window.AndroidApp.pickAvatarImage();
+                } catch (e) {
+                    document.getElementById('profileAvatarFile').click();
+                }
+            } else {
+                document.getElementById('profileAvatarFile').click();
+            }
+        }
+
+        // 原生相册回调（由 MainActivity 注入）
+        window.onAvatarPicked = function(dataUrl) { acceptAvatarDataUrl(dataUrl); };
+        window.onAvatarPickCancelled = function() { showToast('已取消选择图片'); };
+        window.onAvatarPickFailed = function() { showToast('图片读取失败，请重试'); };
+
+        document.getElementById('profileAvatarFile').addEventListener('change', function(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file || !profileDraft) return;
+            const reader = new FileReader();
+            reader.onload = ev => {
+                const image = new Image();
+                image.onload = () => {
+                    const size = 256;
+                    const canvas = document.createElement('canvas');
+                    canvas.width = size;
+                    canvas.height = size;
+                    const ctx = canvas.getContext('2d');
+                    const side = Math.min(image.width, image.height);
+                    ctx.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, size, size);
+                    acceptAvatarDataUrl(canvas.toDataURL('image/jpeg', 0.82));
+                };
+                image.onerror = () => showToast('图片读取失败');
+                image.src = ev.target.result;
+            };
+            reader.onerror = () => showToast('图片读取失败');
+            reader.readAsDataURL(file);
+        });
+
+        // --- 全量配置 Import / Export ---
+        const CONFIG_EXPORT_VERSION = 4;
+
+        // 全部用户可自定义参数对应的 localStorage 键（运行时数据如历史/告警/缓存不在其列）
+        const USER_CONFIG_KEYS = [
+            { key: 'iot_refresh_intervals', label: '刷新时间', type: 'json' },
+            { key: 'iot_config', label: '警报音与视频地址', type: 'json' },
+            { key: 'iot_alarm_push_enabled', label: '后台异常推送开关', type: 'string' },
+            { key: 'iot_collect_interval', label: '数据采集间隔', type: 'string' },
+            { key: 'iot_offline_timeout', label: '离线判定时间', type: 'string' },
+            { key: 'iot_alert_repeat_interval', label: '异常重复提醒间隔', type: 'string' },
+            { key: 'iot_card_size', label: '卡片大小', type: 'string' },
+            { key: 'iot_dashboard_title', label: '系统名称', type: 'string' },
+            { key: 'iot_video_title', label: '视频页面标题', type: 'string' },
+            { key: 'iot_onenet_config', label: 'OneNet 配置', type: 'json' },
+            { key: 'iot_user_profile', label: '个人资料', type: 'json' }
+        ];
+
+        function collectUserConfig() {
+            const settings = {};
+            USER_CONFIG_KEYS.forEach(item => {
+                const raw = localStorage.getItem(item.key);
+                if (raw === null || raw === undefined) return;
+                if (item.type === 'json') {
+                    try { settings[item.key] = JSON.parse(raw); }
+                    catch (e) { settings[item.key] = raw; }
+                } else {
+                    settings[item.key] = raw;
+                }
+            });
+            return settings;
+        }
+
+        function getConfigExportText() {
+            const envelope = {
+                app: 'IOT_Application',
+                type: 'full-config',
+                version: CONFIG_EXPORT_VERSION,
+                exportedAt: new Date().toISOString(),
+                model: JSON.parse(JSON.stringify(getDataModel())),
+                settings: collectUserConfig()
+            };
+            return JSON.stringify(envelope, null, 2);
+        }
+
+        function getConfigFileName() {
+            const d = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            return `iot_full_config_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.json`;
+        }
+
+        function openConfigTransfer(tab) {
+            const model = getDataModel();
+            const counts = `传感器 ${(model.sensors || []).length} 个 · 控制器 ${(model.controls || []).length} 个 · 视频数据 ${(model.videoData || []).length} 个`;
+            const settingCount = Object.keys(collectUserConfig()).length;
+            document.getElementById('configSummary').innerText = `${counts} · 自定义设置 ${settingCount} 项`;
+            document.getElementById('configExportText').value = getConfigExportText();
+            document.getElementById('configFileName').innerText = '未选择文件';
+            document.getElementById('configImportText').value = '';
+            document.getElementById('configImportMerge').checked = false;
+            document.getElementById('onenetFileName').innerText = '未选择文件';
+            document.getElementById('onenetImportText').value = '';
+            document.getElementById('onenetPreview').innerText = '';
+            document.getElementById('onenetImportMerge').checked = false;
+            switchConfigTab(tab || 'export');
+            showModal('configTransferModal');
+        }
+
+        function switchConfigTab(tab) {
+            const active = ['export', 'import', 'onenet'].indexOf(tab) !== -1 ? tab : 'export';
+            [['export', 'configTabExport', 'configExportPane'],
+             ['import', 'configTabImport', 'configImportPane'],
+             ['onenet', 'configTabOnenet', 'configOnenetPane']].forEach(entry => {
+                const on = entry[0] === active;
+                document.getElementById(entry[1]).classList.toggle('active', on);
+                document.getElementById(entry[2]).classList.toggle('hidden', !on);
+            });
+        }
+
+        function exportConfigFile() {
+            const text = getConfigExportText();
+            const name = getConfigFileName();
+            if (window.AndroidApp && typeof window.AndroidApp.exportJson === 'function') {
+                try {
+                    window.AndroidApp.exportJson(name, text);
+                    showToast('已生成文件，请在面板中选择保存位置');
+                    return;
+                } catch (e) {
+                    console.warn('Native export failed, fallback to download:', e);
+                }
+            }
+            downloadConfigText();
+        }
+
+        function downloadConfigText() {
+            try {
+                const blob = new Blob([getConfigExportText()], { type: 'application/json;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = getConfigFileName();
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                showToast('已开始下载');
+            } catch (e) {
+                showToast('下载失败，请改用“复制 JSON”');
+            }
+        }
+
+        function copyConfigText() {
+            const text = getConfigExportText();
+            const finish = ok => showToast(ok ? 'JSON 已复制到剪贴板' : '复制失败，请长按文本手动复制');
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => finish(true)).catch(() => finish(fallbackCopy(text)));
+            } else {
+                finish(fallbackCopy(text));
+            }
+        }
+
+        function fallbackCopy(text) {
+            try {
+                const area = document.getElementById('configExportText');
+                area.value = text;
+                area.removeAttribute('readonly');
+                area.select();
+                area.setSelectionRange(0, text.length);
+                const ok = document.execCommand('copy');
+                area.setAttribute('readonly', '');
+                area.blur();
+                return ok;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function handleConfigFile(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = ev => {
+                document.getElementById('configImportText').value = String(ev.target.result || '');
+                document.getElementById('configFileName').innerText = '已选择：' + file.name;
+                showToast('文件已读取，请点击导入并应用');
+            };
+            reader.onerror = () => showToast('文件读取失败');
+            reader.readAsText(file, 'utf-8');
+            event.target.value = '';
+        }
+
+        function normalizeImportedModel(raw) {
+            let model = raw;
+            if (raw && typeof raw === 'object' && raw.model && typeof raw.model === 'object') {
+                model = raw.model;
+            }
+            if (!model || typeof model !== 'object' || Array.isArray(model)) {
+                throw new Error('不是有效的数据模型文件');
+            }
+
+            const out = { sensors: [], controls: [], videoData: [] };
+            const defaults = {
+                sensors: { dataType: 'float', icon: 'fa-microchip' },
+                controls: { dataType: 'bool', icon: 'fa-plug' },
+                videoData: { dataType: 'string', icon: 'fa-video' }
+            };
+
+            ['sensors', 'controls', 'videoData'].forEach(key => {
+                const list = Array.isArray(model[key]) ? model[key] : [];
+                list.forEach(item => {
+                    if (!item || typeof item !== 'object') return;
+                    if (!item.id || !item.name || !item.cloudKey) return;
+                    const clean = Object.assign({}, item);
+                    const def = defaults[key];
+                    clean.dataType = typeof clean.dataType === 'string' && clean.dataType ? clean.dataType : def.dataType;
+                    clean.icon = typeof clean.icon === 'string' && clean.icon ? clean.icon : def.icon;
+                    clean.color = typeof clean.color === 'string' && clean.color ? clean.color : 'slate';
+                    if (key === 'sensors') {
+                        const panelSize = normalizePanelSize(clean.panelSize);
+                        if (panelSize) clean.panelSize = panelSize;
+                        else delete clean.panelSize;
+                    }
+                    clean.step = Number(clean.step) || 1;
+                    if (clean.unit !== undefined) clean.unit = String(clean.unit);
+                    if (clean.min !== undefined) clean.min = Number(clean.min) || 0;
+                    if (clean.max !== undefined) clean.max = Number(clean.max) || 100;
+                    // 设置范围（物模型量程），仅数值字段保留
+                    if (clean.rangeMin !== undefined && isFinite(Number(clean.rangeMin))) clean.rangeMin = Number(clean.rangeMin);
+                    else delete clean.rangeMin;
+                    if (clean.rangeMax !== undefined && isFinite(Number(clean.rangeMax))) clean.rangeMax = Number(clean.rangeMax);
+                    else delete clean.rangeMax;
+                    if (clean.dataType === 'enum') {
+                        const values = Array.isArray(clean.enumValues) ? clean.enumValues : [];
+                        clean.enumValues = values
+                            .map(e => ({ value: Number(e.value), label: String(e.label || '').trim(), alarm: e.alarm === true }))
+                            .filter(e => !isNaN(e.value) && e.label);
+                        if (!clean.enumValues.length) throw new Error(`${clean.name} 缺少有效的枚举值`);
+                    } else {
+                        delete clean.enumValues;
+                    }
+                    out[key].push(clean);
+                });
+            });
+
+            if (!out.sensors.length && !out.controls.length && !out.videoData.length) {
+                throw new Error('文件中没有有效的设备配置');
+            }
+
+            const seen = new Set();
+            ['sensors', 'controls', 'videoData'].forEach(key => {
+                out[key] = out[key].filter(item => {
+                    if (seen.has(item.id)) return false;
+                    seen.add(item.id);
+                    return true;
+                });
+            });
+            return out;
+        }
+
+        // --- OneNet 物模型导入 ---
+        const ONENET_TYPE_MAP = {
+            int32: 'int32', int64: 'int32', integer: 'int32',
+            float: 'float', double: 'double',
+            bool: 'bool', boolean: 'bool',
+            string: 'string', text: 'string',
+            enum: 'enum'
+        };
+        const ONENET_ALARM_WORDS = /异常|过高|过低|过高|故障|报警|告警|错误|超限|过压|欠压|过流|过载/;
+
+        function guessOneNetIcon(name, identifier) {
+            const text = String(name || '') + ' ' + String(identifier || '');
+            const rules = [
+                [/temp|温度|thermo/i, 'fa-thermometer-half'],
+                [/voltage|电压|伏特/i, 'fa-bolt'],
+                [/current|电流|安培/i, 'fa-plug'],
+                [/power|功率|电量|battery/i, 'fa-battery-half'],
+                [/humidity|湿度|水位|water/i, 'fa-droplet'],
+                [/state|状态|status|switch|开关/i, 'fa-circle-check'],
+                [/light|灯光|照明|lamp/i, 'fa-lightbulb'],
+                [/fan|风扇|风机/i, 'fa-fan'],
+                [/door|门禁|门/i, 'fa-door-closed'],
+                [/camera|摄像|视频/i, 'fa-video'],
+                [/wifi|网络|network/i, 'fa-wifi']
+            ];
+            for (let i = 0; i < rules.length; i++) {
+                if (rules[i][0].test(text)) return rules[i][1];
+            }
+            return 'fa-microchip';
+        }
+
+        function convertOneNetModel(raw) {
+            if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+                throw new Error('不是有效的 OneNet 物模型 JSON');
+            }
+            const props = raw.properties
+                || (raw.data && raw.data.properties)
+                || (raw.thingModel && raw.thingModel.properties);
+            if (!Array.isArray(props) || !props.length) {
+                throw new Error('未找到 properties 属性列表');
+            }
+
+            const palette = ['blue', 'cyan', 'green', 'orange', 'purple', 'teal', 'red', 'yellow', 'pink', 'slate'];
+            const out = { sensors: [], controls: [], videoData: [] };
+            const seen = new Set();
+            const toNumber = value => {
+                if (value === undefined || value === null || value === '') return null;
+                const num = Number(value);
+                return isFinite(num) ? num : null;
+            };
+
+            props.forEach((prop, index) => {
+                if (!prop || typeof prop !== 'object') return;
+                const identifier = String(prop.identifier || '').trim();
+                if (!identifier || !/^[a-zA-Z0-9_]+$/.test(identifier) || seen.has(identifier)) return;
+                const dataType = prop.dataType && typeof prop.dataType === 'object' ? prop.dataType : {};
+                const specs = dataType.specs && typeof dataType.specs === 'object' ? dataType.specs : {};
+                const type = ONENET_TYPE_MAP[String(dataType.type || '').toLowerCase()];
+                if (!type) return; // 忽略 app 不支持的复杂类型
+
+                const item = {
+                    id: identifier,
+                    cloudKey: identifier,
+                    name: String(prop.name || identifier).trim() || identifier,
+                    icon: guessOneNetIcon(prop.name, identifier),
+                    color: palette[index % palette.length],
+                    dataType: type
+                };
+
+                if (type === 'enum') {
+                    const pairs = Array.isArray(specs)
+                        ? specs.map(s => ({ key: s && s.value, label: s && (s.label || s.name) }))
+                        : Object.keys(specs).map(key => {
+                            const value = specs[key];
+                            const label = value && typeof value === 'object' ? (value.label || value.name) : value;
+                            return { key: key, label: label };
+                        });
+                    const enumValues = pairs
+                        .map(pair => ({
+                            value: toNumber(pair.key),
+                            label: String(pair.label === undefined || pair.label === null ? '' : pair.label).trim(),
+                            alarm: ONENET_ALARM_WORDS.test(String(pair.label || ''))
+                        }))
+                        .filter(v => v.value !== null && Number.isInteger(v.value) && v.label)
+                        .sort((a, b) => a.value - b.value);
+                    if (!enumValues.length) return;
+                    item.enumValues = enumValues;
+                    item.step = 1;
+                } else if (type === 'bool' || type === 'string') {
+                    item.step = 1;
+                } else {
+                    const min = toNumber(specs.min);
+                    const max = toNumber(specs.max);
+                    const step = toNumber(specs.step);
+                    // 物模型量程同时写入「设置范围」和「自定义上下限（报警阈值）」
+                    if (min !== null) { item.rangeMin = min; item.min = min; }
+                    if (max !== null) { item.rangeMax = max; item.max = max; }
+                    item.step = step !== null && step > 0 ? step : 1;
+                }
+                if (specs.unit && type !== 'enum') item.unit = String(specs.unit);
+
+                seen.add(identifier);
+                (String(prop.accessMode || '').toLowerCase() === 'rw' ? out.controls : out.sensors).push(item);
+            });
+
+            if (!out.sensors.length && !out.controls.length) {
+                throw new Error('没有可识别的属性（properties）');
+            }
+            return out;
+        }
+
+        function handleOnenetFile(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = ev => {
+                document.getElementById('onenetImportText').value = String(ev.target.result || '');
+                document.getElementById('onenetFileName').innerText = '已选择：' + file.name;
+                previewOnenetImport();
+            };
+            reader.onerror = () => showToast('文件读取失败');
+            reader.readAsText(file, 'utf-8');
+            event.target.value = '';
+        }
+
+        function previewOnenetImport() {
+            const text = document.getElementById('onenetImportText').value.trim();
+            const hint = document.getElementById('onenetPreview');
+            if (!text) { hint.innerText = ''; hint.style.color = 'var(--text-2)'; return null; }
+            try {
+                const model = convertOneNetModel(JSON.parse(text));
+                let alarms = 0;
+                ['sensors', 'controls'].forEach(key => model[key].forEach(item => {
+                    (item.enumValues || []).forEach(v => { if (v.alarm) alarms++; });
+                }));
+                hint.style.color = 'var(--accent)';
+                hint.innerText = `已识别：传感器 ${model.sensors.length} 个 · 控制器 ${model.controls.length} 个`
+                    + (alarms ? ` · 报警状态 ${alarms} 项` : '');
+                return model;
+            } catch (e) {
+                hint.style.color = 'var(--danger)';
+                hint.innerText = '解析失败：' + (e && e.message ? e.message : 'JSON 格式错误');
+                return null;
+            }
+        }
+
+        function applyOnenetImport() {
+            const text = document.getElementById('onenetImportText').value.trim();
+            if (!text) { showToast('请先选择文件或粘贴 OneNet 物模型 JSON'); return; }
+            let incoming;
+            try {
+                incoming = convertOneNetModel(JSON.parse(text));
+            } catch (e) {
+                showToast('导入失败：' + (e && e.message ? e.message : 'JSON 格式错误'));
+                return;
+            }
+            const merge = document.getElementById('onenetImportMerge').checked;
+            const finalModel = merge ? mergeImportedModel(getDataModel(), incoming) : incoming;
+            const summary = `传感器 ${finalModel.sensors.length} 个 · 控制器 ${finalModel.controls.length} 个`;
+            showConfirm(
+                merge ? '合并物模型' : '覆盖物模型',
+                `将${merge ? '合并' : '替换'}当前配置：${summary}。确定继续吗？`,
+                '确认导入',
+                'primary',
+                () => {
+                    saveDataModel(finalModel);
+                    currentModel = finalModel;
+                    localStorage.removeItem('iot_latest_data');
+                    showToast('物模型导入成功，正在刷新');
+                    setTimeout(() => window.location.reload(), 800);
+                }
+            );
+        }
+
+        // --- 从 OneNet 在线同步物理模型：以云端物模型为准，直接覆盖本地配置 ---
+        async function syncOneNetThingModel() {
+            const btn = document.getElementById('syncOnenetBtn');
+            const originalHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 正在同步…';
+            }
+            try {
+                if (typeof OneNetService === 'undefined' || typeof OneNetService.queryThingModel !== 'function') {
+                    throw new Error('OneNet 服务未加载，请刷新页面重试');
+                }
+                const result = await OneNetService.queryThingModel();
+                const finalModel = convertOneNetModel(result);
+                const current = getDataModel();
+                const currentIds = new Set();
+                ['sensors', 'controls', 'videoData'].forEach(key => {
+                    (Array.isArray(current[key]) ? current[key] : []).forEach(item => {
+                        if (item && item.id) currentIds.add(item.id);
+                    });
+                });
+                const nextIds = new Set();
+                ['sensors', 'controls', 'videoData'].forEach(key => {
+                    (Array.isArray(finalModel[key]) ? finalModel[key] : []).forEach(item => {
+                        if (item && item.id) nextIds.add(item.id);
+                    });
+                });
+                let removed = 0;
+                currentIds.forEach(id => { if (!nextIds.has(id)) removed++; });
+                showConfirm(
+                    '同步OneNet物理模型',
+                    `云端识别到传感器 ${finalModel.sensors.length} 个、控制器 ${finalModel.controls.length} 个。`
+                    + `将用云端物模型完整替换本地配置，云端没有的 ${removed} 个设备会被移除，本地图标/颜色/阈值等设置也会按云端默认值重建。确定覆盖吗？`,
+                    '确认覆盖',
+                    'danger',
+                    () => {
+                        saveDataModel(finalModel);
+                        currentModel = finalModel;
+                        localStorage.removeItem('iot_latest_data');
+                        showToast('物模型同步成功，正在刷新');
+                        setTimeout(() => window.location.reload(), 800);
+                    }
+                );
+            } catch (e) {
+                showToast('同步失败：' + (e && e.message ? e.message : '未知错误'));
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = originalHtml;
+                }
+            }
+        }
+
+        function mergeImportedModel(current, incoming) {
+            const result = { sensors: [], controls: [], videoData: [] };
+            const seen = new Set();
+            ['sensors', 'controls', 'videoData'].forEach(key => {
+                const base = Array.isArray(current[key]) ? current[key] : [];
+                const extra = Array.isArray(incoming[key]) ? incoming[key] : [];
+                const byId = new Map();
+                base.forEach(item => byId.set(item.id, item));
+                extra.forEach(item => byId.set(item.id, item));
+                byId.forEach(item => {
+                    if (seen.has(item.id)) return;
+                    seen.add(item.id);
+                    result[key].push(item);
+                });
+            });
+            return result;
+        }
+
+        // 把导出信封里的 settings 写回 localStorage；仅处理已知的用户自定义键
+        function applyImportedSettings(settings) {
+            let restored = 0;
+            if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return restored;
+            USER_CONFIG_KEYS.forEach(item => {
+                if (!Object.prototype.hasOwnProperty.call(settings, item.key)) return;
+                const value = settings[item.key];
+                if (value === null || value === undefined) return;
+                try {
+                    const str = (item.type === 'json' && typeof value !== 'string')
+                        ? JSON.stringify(value)
+                        : String(value);
+                    localStorage.setItem(item.key, str);
+                    restored++;
+                } catch (e) {
+                    console.warn('restore setting failed:', item.key, e);
+                }
+            });
+            return restored;
+        }
+
+        function applyConfigImport() {
+            const text = document.getElementById('configImportText').value.trim();
+            if (!text) {
+                showToast('请先选择文件或粘贴 JSON 内容');
+                return;
+            }
+            let parsed;
+            try {
+                parsed = JSON.parse(text);
+            } catch (e) {
+                showToast('导入失败：JSON 格式错误');
+                return;
+            }
+            let incoming;
+            try {
+                incoming = normalizeImportedModel(parsed);
+            } catch (e) {
+                showToast('导入失败：' + (e && e.message ? e.message : 'JSON 格式错误'));
+                return;
+            }
+
+            // 新导出信封带 settings；旧版 data-model 信封或纯模型 JSON 没有则跳过
+            const settings = (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed.settings)
+                ? parsed.settings : null;
+            const settingCount = settings && typeof settings === 'object' && !Array.isArray(settings)
+                ? USER_CONFIG_KEYS.filter(item => Object.prototype.hasOwnProperty.call(settings, item.key)).length
+                : 0;
+
+            const merge = document.getElementById('configImportMerge').checked;
+            const finalModel = merge ? mergeImportedModel(getDataModel(), incoming) : incoming;
+            const summary = `传感器 ${finalModel.sensors.length} 个 · 控制器 ${finalModel.controls.length} 个 · 视频数据 ${finalModel.videoData.length} 个`;
+            const settingText = settingCount
+                ? `，并恢复 ${settingCount} 项自定义参数（刷新时间、OneNet 配置、个人资料等）`
+                : '（此文件未包含自定义参数，仅导入数据模型）';
+            showConfirm(
+                merge ? '合并配置' : '覆盖配置',
+                `将${merge ? '合并' : '替换'}当前数据模型：${summary}${settingText}。确定继续吗？`,
+                '确认导入',
+                'primary',
+                () => {
+                    saveDataModel(finalModel);
+                    currentModel = finalModel;
+                    applyImportedSettings(settings);
+                    showToast('导入成功，正在刷新');
+                    setTimeout(() => window.location.reload(), 800);
+                }
+            );
+        }
+
+        // --- Utility ---
+        function showModal(modalId) {
+            const modal = document.getElementById(modalId);
+            modal.classList.remove('hidden');
+            setTimeout(() => modal.classList.add('show'), 30);
+        }
+
+        function hideModal(modalId) {
+            const modal = document.getElementById(modalId);
+            modal.classList.remove('show');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 200);
+        }
+
+        // 提示图标沿用项目统一风格：成功绿勾 / 失败红叉 / 警告黄三角 / 提示蓝信息
+        const TOAST_ICONS = {
+            success: 'fas fa-check-circle text-ok',
+            error: 'fas fa-circle-xmark text-danger',
+            warn: 'fas fa-triangle-exclamation text-warn',
+            info: 'fas fa-circle-info'
+        };
+        let toastTimer = null;
+        function showToast(msg, type = 'success') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toastIcon');
+            const msgEl = document.getElementById('toastMsg');
+            if (icon) icon.className = TOAST_ICONS[type] || TOAST_ICONS.success;
+            if (msgEl) msgEl.textContent = msg;
+            else toast.textContent = msg;
+            toast.classList.add('show');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('show');
+            }, 2400);
+        }
+
+        function clearDataModel() {
+            showConfirm(
+                '清除设备数据模型',
+                '确定要清空全部传感器和控制器吗？此操作只删除设备配置与相关历史数据，不会删除云平台设置和个人资料。',
+                '确认清除',
+                'danger',
+                () => {
+                    saveDataModel({ sensors: [], controls: [], videoData: [] });
+                    ['iot_latest_data', 'iot_history_data', 'iot_operation_logs', 'iot_alerts', 'iot_alarm_states'].forEach(key => localStorage.removeItem(key));
+                    showToast('设备数据模型已清空');
+                    setTimeout(() => window.location.reload(), 800);
+                }
+            );
+        }
+
+        function clearCache() {
+            showConfirm(
+                '清除缓存并重置',
+                '确定要清除所有缓存并恢复默认配置吗？这会删除所有的历史数据、警报记录和自定义设置。',
+                '确认清除',
+                'danger',
+                () => {
+                    localStorage.clear();
+                    showToast('已重置');
+                    setTimeout(() => window.location.reload(), 800);
+                }
+            );
+        }
+
+        function logout() {
+            showConfirm(
+                '退出登录',
+                '确定要退出当前账号吗？',
+                '退出登录',
+                'danger',
+                () => {
+                    localStorage.removeItem('lastLoginTime');
+                    window.location.href = 'login.html';
+                }
+            );
+        }
+
+        window.addEventListener('DOMContentLoaded', loadSettings);
+    </script>
+    <script>
+if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  });
+}
+</script>
+</body>
+</html>
